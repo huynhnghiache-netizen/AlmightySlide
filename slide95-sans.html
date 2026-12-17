@@ -297,6 +297,7 @@
   <div id="blk"></div>
 </div>
 
+<script src="quiz-data.js?v=20261217"></script>
 <script>
 (function () {
   'use strict';
@@ -535,82 +536,10 @@
   async function fadeOut(ms) { blk.style.transition = 'opacity ' + (ms || 450) + 'ms'; blk.style.opacity = '1'; await sleep(ms || 450); }
   async function fadeIn(ms) { blk.style.transition = 'opacity ' + (ms || 450) + 'ms'; blk.style.opacity = '0'; await sleep(ms || 450); }
 
-  // ===== dữ liệu câu hỏi (lấy từ nội dung 10 slide) =====
+  // ===== dữ liệu câu hỏi =====
   // opts[0] luôn là đáp án đúng; why = lý do tại sao SAI
-  const EASY = [
-    { t: 'move', q: 'How did people often move around 40 years ago?', o: [
-      ['They often walked or rode bicycles.'],
-      ['They often drove cars to work.', 'Slide 4: there were FEWER cars and motorbikes. People mostly walked or cycled.'],
-      ['They often flew in small planes.', 'Nothing in the slides says that. Slide 4: people walked or rode bicycles.'],
-      ['They often took the underground train.', 'Slide 4 mentions walking and cycling on quiet streets, not underground trains.'] ] },
-    { t: 'cook', q: 'How did people cook at home in the past?', o: [
-      ['On wood, straw or charcoal stoves.'],
-      ['On modern electric cookers.', 'Slide 5: there were NO modern machines at home.'],
-      ['In microwave ovens.', 'Slide 5: there were no modern machines. People used simple tools.'],
-      ['On gas stoves only.', 'Slide 5 says wood, straw or charcoal stoves.'] ] },
-    { t: 'water', q: 'Where did families get water in the past?', o: [
-      ['From village wells or public taps.'],
-      ['From water bottles at the shop.', 'Slide 6: families got water from village wells or public taps.'],
-      ['From pipes in every bathroom.', 'Slide 6 says wells or PUBLIC taps, not private pipes.'],
-      ['From a river by boat.', 'Slide 6 does not mention rivers. It says village wells or public taps.'] ] },
-    { t: 'lamp', q: 'Why did people often use oil lamps?', o: [
-      ['Because of power cuts.'],
-      ['Because lamps were cheaper than TV.', 'Slide 6: the reason was limited electricity and power cuts.'],
-      ['Because they loved the smell of oil.', 'Slide 6: the reason was power cuts, not a love of the smell.'],
-      ['Because the sun never rose.', 'Not in the slides. Slide 6: power cuts.'] ] },
-    { t: 'play', q: 'What did children play in their free time?', o: [
-      ['Hide-and-seek and tug-of-war.'],
-      ['Video games and online games.', 'Slide 7: games were outdoor games like hide-and-seek and tug-of-war.'],
-      ['Chess and card games indoors.', 'Slide 7 says OUTDOOR games: hide-and-seek and tug-of-war.'],
-      ['Football with a smartphone.', 'Slide 7: hide-and-seek and tug-of-war, with no smartphones.'] ] },
-    { t: 'evening', q: 'What did people do together in the evening?', o: [
-      ['They listened to the radio and watched TV.'],
-      ['They surfed the internet.', 'Slide 8: fast internet belongs to the PRESENT (2020s).'],
-      ['They went to the cinema every night.', 'Slide 7: in the evening they listened to the radio and watched TV together.'],
-      ['They played games on tablets.', 'Slide 8: tablets and fast internet belong to the present, not the 1980s.'] ] },
-    { t: "streets", q: "What were the streets like 40 years ago?", o: [["Quiet, with fewer cars and motorbikes."], ["Crowded, with traffic jams all day.", "Slide 4: there were FEWER cars and motorbikes, so the streets were quieter."], ["Full of electric scooters.", "Slide 4 says fewer cars and motorbikes. Scooters are not mentioned."], ["Busy and noisy all night.", "Slide 4: the streets were QUIETER."]] },
-    { t: "tools", q: "What did people use at home because there were no modern machines?", o: [["Simple tools."], ["Robots and computers.", "Slide 5: there were NO modern machines at home."], ["Electric dishwashers.", "Slide 5: no modern machines. People used simple tools."], ["Smart speakers.", "Those are modern machines. Slide 5: simple tools."]] },
-    { t: "life", q: "What was life like in the past?", o: [["Slower, close to nature and family."], ["Faster and full of technology.", "Slide 3: life was SLOWER. A faster pace belongs to the present (Slide 8)."], ["Far away from nature and family.", "Slide 3: people lived CLOSE to nature and family."], ["Busy with fast internet.", "Slide 8: fast internet belongs to the present (2020s)."]] },
-    { t: "neighbours", q: "What were neighbours like in the past?", o: [["Close, and they helped each other."], ["They rarely talked to each other.", "Slide 3: neighbours were CLOSE and helped each other."], ["They only talked online.", "Slide 8: people talked face to face in the past."], ["They lived far apart and never met.", "Slide 3: neighbours were close."]] },
-    { t: "pace", q: "Which is true about the 1980s?", o: [["People talked face to face and life had a slower pace."], ["Life had a faster pace than today.", "Slide 8: the 1980s had a SLOWER pace. The faster pace is the present."], ["People enjoyed fast internet.", "Slide 8: fast internet belongs to the present (2020s)."], ["Technology was modern and complex.", "Slide 8: the past had SIMPLE technology."]] },
-    { t: "memory", q: "Why is it useful to know about difficult times in the past?", o: [["It helps us enjoy life today."], ["It makes us want to go back.", "Slide 9: it helps us ENJOY life today."], ["It helps us forget the past.", "Slide 9 is about KEEPING our memories, not forgetting."], ["It is only useful for exams.", "Slide 9: knowing about difficult times helps us enjoy life today."]] },
-    { t: "tradition", q: "What should we keep alive for the next generations?", o: [["Our community spirit."], ["Only modern machines.", "Slide 9: keep our COMMUNITY SPIRIT alive."], ["Only old photographs.", "Slide 9 says community spirit, not just photographs."], ["Fast internet.", "Slide 9: community spirit. Fast internet is part of the present."]] }
-  ];
-  const HARD = [
-    { t: 'tools', q: 'Which sentence matches Slide 5 (Daily Life at Home) most exactly?', o: [
-      ['There were no modern machines, so people used simple tools at home.'],
-      ['There were few modern machines, so people used simple tools at home.', '"few" is not "no". The slide says there were NO modern machines.'],
-      ['There were no modern machines, so people used complex tools at home.', 'The slide says SIMPLE tools, not complex ones.'],
-      ['There are no modern machines, so people use simple tools at home.', 'Present tense. The slide talks about the PAST, so it must be "were" and "used".'],
-      ['There were no modern machines, but people used simple tools at home.', '"but" shows contrast. The slide shows a result, so it needs "so".'],
-      ['There were no modern machines, so people used simple tools in the village.', 'The slide says at HOME, not in the village.'],
-      ['There were no modern machines, so people had used simple tools at home.', 'Past perfect ("had used") is a different tense. The slide uses simple past: "used".'],
-      ['There were no modern machines, because people used simple tools at home.', '"because" reverses the cause and the result. The lack of machines is the reason.'] ] },
-    { t: 'lamp', q: 'Which sentence matches Slide 6 (Limited Electricity) most exactly?', o: [
-      ['People often used oil lamps because of power cuts.'],
-      ['People sometimes used oil lamps because of power cuts.', '"sometimes" is not "often". The slide says OFTEN.'],
-      ['People often used oil lamps despite power cuts.', '"despite" means the opposite. Power cuts were the REASON.'],
-      ['People often use oil lamps because of power cuts.', 'Present tense. The slide is about the past: "used".'],
-      ['People often used electric lamps because of power cuts.', 'Oil lamps, not electric lamps. Electric lamps need electricity!'],
-      ['People often used oil lamps because of water cuts.', 'The slide says POWER cuts, not water cuts.'],
-      ['People always used oil lamps because of power cuts.', '"always" is too strong. The slide says OFTEN.'],
-      ['People never used oil lamps because of power cuts.', '"never" is the opposite of the slide.'] ] },
-    { t: 'evening', q: 'Which sentence matches Slide 7 (Evenings Together) most exactly?', o: [
-      ['In the evening, people listened to the radio and watched TV together.'],
-      ['In the morning, people listened to the radio and watched TV together.', 'The slide says in the EVENING, not the morning.'],
-      ['In the evening, people listened to the radio and watched films together.', 'They watched TV, not films.'],
-      ['In the evening, people listened to music and watched TV together.', 'They listened to the RADIO, not just music.'],
-      ['In the evening, people listened to the radio and watched TV alone.', 'The slide says TOGETHER, not alone.'],
-      ['In the evening, people listen to the radio and watch TV together.', 'Present tense. The slide is about the past.'],
-      ['In the evening, people listened to the radio or watched TV together.', '"or" is not "and". They did both.'],
-      ['In the evening, children listened to the radio and watched TV together.', 'The slide says PEOPLE, not only children.'] ] },
-    { t: "cook", q: "Which sentence matches Slide 5 (Daily Life at Home) most exactly?", o: [["People cooked on wood, straw or charcoal stoves."], ["People cooked on wood, straw or gas stoves.", "The slide says CHARCOAL, not gas."], ["People cook on wood, straw or charcoal stoves.", "Present tense. The slide is about the past: \"cooked\"."], ["People cooked on wood, straw or charcoal ovens.", "The slide says STOVES, not ovens."], ["People cooked on wood, rice or charcoal stoves.", "The slide says STRAW, not rice."], ["People never cooked on wood, straw or charcoal stoves.", "\"never\" is the opposite of the slide."], ["People cooked on wood, straw or charcoal stoves only in winter.", "The slide does not say \"only in winter\"."], ["People cooked on coal, straw or charcoal stoves.", "The slide says WOOD, not coal."]] },
-    { t: "water", q: "Which sentence matches Slide 6 (Water and Electricity) most exactly?", o: [["Families got water from village wells or public taps."], ["Families got water from village wells or private taps.", "The slide says PUBLIC taps, not private ones."], ["Families get water from village wells or public taps.", "Present tense. The slide is about the past: \"got\"."], ["Families got water from village rivers or public taps.", "The slide says WELLS, not rivers."], ["Families got water from city wells or public taps.", "The slide says VILLAGE wells."], ["Families sold water from village wells or public taps.", "They GOT water. Nobody sold it in the slide."], ["Families got milk from village wells or public taps.", "They got WATER, not milk."], ["Families got water from village wells but not public taps.", "The slide says wells OR public taps, so both were used."]] },
-    { t: "play", q: "Which sentence matches Slide 7 (How People Spent Free Time) most exactly?", o: [["Children played games like hide-and-seek and tug-of-war."], ["Children play games like hide-and-seek and tug-of-war.", "Present tense. The slide is about the past: \"played\"."], ["Children played games like hide-and-seek and hopscotch.", "The slide says TUG-OF-WAR, not hopscotch."], ["Adults played games like hide-and-seek and tug-of-war.", "The slide says CHILDREN played these games."], ["Children watched games like hide-and-seek and tug-of-war.", "They PLAYED the games. They did not just watch."], ["Children played games like tag and tug-of-war.", "The slide says HIDE-AND-SEEK, not tag."], ["Children played games like hide-and-seek and tug-of-war at night.", "The slide does not mention night."], ["Children played games like seek-and-hide and tug-of-war.", "The game is HIDE-AND-SEEK."]] },
-    { t: "move", q: "Which sentence matches Slide 4 (How People Moved Around) most exactly?", o: [["People often walked or rode bicycles."], ["People often walked or rode motorbikes.", "The slide says BICYCLES. Slide 4 says there were fewer motorbikes."], ["People sometimes walked or rode bicycles.", "\"sometimes\" is not \"often\". The slide says OFTEN."], ["People often walk or ride bicycles.", "Present tense. The slide is about the past."], ["Children often walked or rode bicycles.", "The slide says PEOPLE, not only children."], ["People never walked or rode bicycles.", "\"never\" is the opposite of the slide."], ["People often walked or rode horses.", "The slide says BICYCLES, not horses."], ["People often walked or rode bicycles to school.", "The slide does not say where they went."]] },
-    { t: "pace", q: "Which sentence matches Slide 8 (Key Changes Over 40 Years) most exactly?", o: [["In the 1980s, people had simple technology and talked face to face."], ["In the 1980s, people had modern technology and talked face to face.", "The slide says SIMPLE technology."], ["In the 1980s, people had simple technology and talked online.", "The slide says FACE TO FACE."], ["In the 2020s, people had simple technology and talked face to face.", "That describes the PAST (1980s), not the 2020s."], ["In the 1980s, people have simple technology and talk face to face.", "Present tense. The slide is about the past."], ["In the 1980s, people had fast internet and talked face to face.", "Fast internet belongs to the present (2020s)."], ["In the 1980s, people had simple technology and talked on the phone.", "The slide says FACE TO FACE."], ["In the 1990s, people had simple technology and talked face to face.", "The slide says the 1980s."]] },
-    { t: "memory", q: "Which sentence matches Slide 9 (Keeping Our Memories) most exactly?", o: [["Knowing about difficult times helps us enjoy life today."], ["Knowing about difficult times helps us enjoy life tomorrow.", "The slide says TODAY."], ["Knowing about easy times helps us enjoy life today.", "The slide says DIFFICULT times."], ["Knowing about difficult times helps us forget life today.", "The slide says ENJOY, not forget."], ["Knowing about difficult times stops us enjoying life today.", "The slide says it HELPS us."], ["Knowing about difficult times helps them enjoy life today.", "The slide says US, not them."], ["Knowing about difficult times helps us enjoy work today.", "The slide says enjoy LIFE."], ["Knowing about difficult time helps us enjoy life today.", "\"times\" is plural in the slide."]] }
-  ];
+  // câu hỏi nằm ở file riêng quiz-data.js (window.QUIZ_DATA)
+  const { EASY, HARD } = window.QUIZ_DATA;
   const pick = (arr) => arr[rnd(arr.length)];
   // chọn câu theo CHỦ ĐỀ chưa dùng (chung cho Sans / Gaster / Papyrus trong cả phiên) -> không trùng câu giữa các nhân vật; hết chủ đề thì xoay vòng
   const USED = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('qzUsed') || '[]')); } catch (e) { return new Set(); } })();
@@ -1093,21 +1022,7 @@
     endN: 'NYEH HEH HEH! THANK YOU FOR PLAYING MY PUZZLE! [[p:TAKE YOUR CANDY]]!'
   };
   // câu điền từ: 1 đáp án đúng (nguyên liệu tươi) + 3 đáp án sai (nguyên liệu thối)
-  const WORDS = [
-    { t: "cook", q: "People cooked on wood, straw or charcoal ___.", w: "stoves", x: ["microwaves", "fridges", "machines"] },
-    { t: "move", q: "People often walked or rode ___.", w: "bicycles", x: ["cars", "planes", "scooters"] },
-    { t: "evening", q: "In the evening, people listened to the ___ and watched TV together.", w: "radio", x: ["internet", "tablet", "phone"] },
-    { t: "lamp", q: "People often used ___ lamps because of power cuts.", w: "oil", x: ["electric", "neon", "LED"] },
-    { t: "tools", q: "There were no modern machines, so people used simple ___ at home.", w: "tools", x: ["robots", "computers", "engines"] },
-    { t: "play", q: "Children played games like hide-and-seek and ___.", w: "tug-of-war", x: ["video games", "chess", "tennis"] },
-    { t: "water", q: "Families got water from village wells or public ___.", w: "taps", x: ["lakes", "trucks", "bottles"] },
-    { t: "streets", q: "There were fewer cars and motorbikes, so the streets were ___.", w: "quieter", x: ["noisier", "busier", "crowded"] },
-    { t: "life", q: "Life was ___. People lived close to nature and family.", w: "slower", x: ["faster", "louder", "busier"] },
-    { t: "neighbours", q: "Neighbours were close and ___ each other.", w: "helped", x: ["ignored", "avoided", "blamed"] },
-    { t: "memory", q: "Knowing about difficult times helps us ___ life today.", w: "enjoy", x: ["forget", "fear", "waste"] },
-    { t: "tradition", q: "We should keep our community ___ for the next generations.", w: "spirit", x: ["machines", "money", "traffic"] },
-    { t: "pace", q: "The present has fast ___ and modern comforts.", w: "internet", x: ["stoves", "lamps", "wells"] }
-  ];
+  const WORDS = window.QUIZ_DATA.WORDS;
   // biểu tượng nguyên liệu pixel trắng đen (W trắng, G xám, D xám đậm)
   const ING = [
     ['...DD...', '.WWDDWW.', 'WWWWWWWW', 'WWGWWWWW', 'WWWWWWWW', 'WWWWWWGW', '.WWWWWW.', '..WWWW..'],
