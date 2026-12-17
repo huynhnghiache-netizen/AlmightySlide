@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide 3 - animated</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&family=Public+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="slides.css?v=1124">
+  <style>
+    html, body { background: #050505; }
+    .deck { visibility: hidden; }
+    body { padding: 0; overflow: hidden; }
+    .deck { position: absolute; left: 0; top: 0; transform-origin: 0 0; zoom: 1; display: block; gap: 0; }
+    #voidc, #sheen, #gloss, #lead, #ink, #fx, #wind { left: 0; top: 0; width: 1536px; height: 864px; pointer-events: none; }
+    #voidc { z-index: 8; }
+    #sheen { z-index: 9; }
+    #gloss { z-index: 9; }
+    #lead { z-index: 6; }
+    .s3 .title, .s3 .rule, .s3 .card, .s3 .pic { z-index: 3; }
+    .card { border-color: transparent; background: transparent; }
+    #ink { z-index: 4; }
+    #wind { position: absolute; z-index: 5; image-rendering: pixelated; }
+    #fx { z-index: 10; image-rendering: pixelated; }
+    .pic { will-change: transform; }
+    .w { display: inline-block; transform-origin: 50% 85%; will-change: transform; }
+  </style>
+</head>
+<body>
+<!--
+  SLIDE 3 (động): màn đen -> click -> cọ quét sơn nền (văng mực) -> bút chì vẽ tiêu đề, thẻ, ảnh -> sau đó gió thổi (ảnh đung đưa, lá bay).
+  Nội dung giống slide 3 trong slides.html (cùng slides.css).
+-->
+<main class="deck">
+  <section class="slide s3" id="slide3">
+    <h2 class="title">A Look at the Past</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Simple Life</h3><p>Life was slower. People lived close to nature and family.</p></article>
+    <article class="card c2"><h3>Close Neighbours</h3><p>Neighbours were close and helped each other.</p></article>
+    <div class="pic" id="pic">
+      <figure class="photo"><img src="assets/s3-tram.jpg" alt="Tram and bicycles on an old street"></figure>
+      <canvas class="ptape tl" width="120" height="40"></canvas>
+      <canvas class="ptape tr" width="120" height="40"></canvas>
+    </div>
+    <canvas id="wind" width="1536" height="864"></canvas>
+    <canvas id="voidc" width="1536" height="864"></canvas>
+    <canvas id="lead" width="1536" height="864"></canvas>
+    <canvas id="sheen" width="1536" height="864"></canvas>
+    <canvas id="gloss" width="1536" height="864"></canvas>
+    <svg id="ink" viewBox="0 0 1536 864" width="1536" height="864"></svg>
+    <canvas id="fx" width="384" height="216"></canvas>
+  </section>
+</main>
+<script src="tape.js"></script>
+<script>
+(() => {
+  const EMBED = location.search.includes('embed');
+  if (EMBED) document.documentElement.style.background = document.body.style.background = 'transparent';
+  const $ = (s) => document.querySelector(s), $$ = (s) => Array.from(document.querySelectorAll(s));
+  const deck = $('.deck'), slide = $('#slide3');
+  function fit() {
+    const k = EMBED ? Math.max(innerWidth / 1536, innerHeight / 864) : Math.min(innerWidth / 1536, innerHeight / 864);
+    Object.assign(deck.style, { transform: 'scale(' + k + ')', left: ((innerWidth - 1536 * k) / 2) + 'px', top: ((innerHeight - 864 * k) / 2) + 'px' });
+  }
+  addEventListener('resize', fit); fit();
+
+  // ---------- Thành phần ----------
+  const S = 4;                                   // 1 điểm ảnh pixel = 4px màn hình (canvas #fx 384x216)
+  const voidc = $('#voidc'), vx = voidc.getContext('2d');
+  const sheen = $('#sheen'), sx = sheen.getContext('2d');
+  const gloss = $('#gloss'), gx = gloss.getContext('2d');      // lớp bóng ướt + vệt sơn chảy (tự mờ dần)
+  const leadc = $('#lead'), lx = leadc.getContext('2d');       // vết chì than khi bút vẽ (tự mờ dần)
+  const ink = $('#ink'), fxc = $('#fx'), fx = fxc.getContext('2d');
+  fx.imageSmoothingEnabled = false;
+  const title = $('.title'), rule = $('.rule');
+  const cards = $$('.card').map((el) => ({ el, h3: el.querySelector('h3'), p: el.querySelector('p') }));
+  const photo = $('.photo'), tapes = $$('.ptape');
+  const BRUSH = new Image(), PENCIL = new Image();
+  BRUSH.src = 'assets/anim-brush.png'; PENCIL.src = 'assets/anim-pencil.png';
+  let BSH = null, PSH = null;                                      // bóng đổ của cọ / bút chì (tạo sau khi ảnh tải xong)
+  const BRUSH_TIP = [34, 8], PENCIL_TIP = [1, 43], SPR = 2;        // điểm chạm (theo pixel gốc) và hệ số phóng của sprite
+
+  // số ngẫu nhiên xác định (mulberry32) để mỗi lần chạy giống nhau
+  let seed = 20261020;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const smooth = (u) => u * u * (3 - 2 * u);
+  const easeOut = (u) => 1 - Math.pow(1 - u, 3);
+  const INK = [58, 34, 20], GOLD = [226, 160, 40];
+
+  function pos(el) {                             // vị trí + kích thước tính theo toạ độ slide 1536x864
+    let x = 0, y = 0, e = el;
+    while (e && e !== slide) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  const wipe = (el, p) => { el.style.clipPath = 'inset(-30px ' + ((1 - p) * 100).toFixed(2) + '% -30px -12px)'; };
+
+
+  // ---------- Trạng thái ban đầu ----------
+  let borders = [];
+  function resetVisuals() {
+    vx.globalCompositeOperation = 'source-over'; vx.globalAlpha = 1;
+    vx.fillStyle = '#050505'; vx.fillRect(0, 0, 1536, 864);
+    vx.globalCompositeOperation = 'destination-out';
+    voidc.style.display = 'block'; voidc.style.opacity = '1';
+    sx.clearRect(0, 0, 1536, 864); gx.clearRect(0, 0, 1536, 864); lx.clearRect(0, 0, 1536, 864); runs.length = 0; falls.length = 0; leadPrev = null;
+    wipe(title, 0); wipe(rule, 0);
+    cards.forEach((c) => { c.el.style.background = 'rgba(255,244,232,0)'; wipe(c.h3, 0); wipe(c.p, 0); });
+    photo.style.clipPath = 'inset(0 0 100% 0)'; tapes.forEach((t) => { t.style.opacity = '0'; });
+    borders.forEach((b) => { b.path.style.strokeDashoffset = b.len; });
+  }
+  function setupMeasure() {
+    ink.innerHTML = '';
+    borders = cards.map((m) => {
+      const b = pos(m.el), x = b.x + 1, y = b.y + 1, w = b.w - 2, h = b.h - 2, r = 25;
+      const d = ['M', x + r, y, 'H', x + w - r, 'A', r, r, 0, 0, 1, x + w, y + r, 'V', y + h - r, 'A', r, r, 0, 0, 1, x + w - r, y + h,
+        'H', x + r, 'A', r, r, 0, 0, 1, x, y + h - r, 'V', y + r, 'A', r, r, 0, 0, 1, x + r, y, 'Z'].join(' ');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d); path.setAttribute('fill', 'none'); path.setAttribute('stroke', '#c99468'); path.setAttribute('stroke-width', '2');
+      ink.appendChild(path);
+      const len = path.getTotalLength();
+      path.style.strokeDasharray = len + ' ' + len; path.style.strokeDashoffset = len;
+      return { path, len };
+    });
+  }
+
+  // ---------- Hạt: giọt mực, bụi chì, sao lấp lánh ----------
+  const parts = [];
+  function stampBlob(x, y, r, ang, tail) {
+    vx.beginPath(); vx.ellipse(x, y, r * (tail ? 1.7 : 1.15), r, ang, 0, 7); vx.fill();
+    for (let i = 0; i < 2; i++) { const a = rnd() * 6.28, d = r * (1.6 + rnd() * 1.6), rr = r * (0.2 + rnd() * 0.3); vx.beginPath(); vx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, rr, 0, 7); vx.fill(); }
+  }
+  function spawnDrops(x, y, dx, dy, speed, burst) {
+    const n = burst ? 14 : (rnd() < speed * 0.00022 ? 1 : 0), base = Math.atan2(dy, dx);
+    for (let i = 0; i < n; i++) {
+      const side = rnd() < 0.5 ? -1 : 1;
+      const ang = burst ? rnd() * 6.283 : (rnd() < 0.7 ? base + side * (1.1 + rnd() * 0.7) : base + (rnd() - 0.5) * 1.6);
+      const v = burst ? 260 + rnd() * 720 : 140 + rnd() * 520;
+      parts.push({ t: 'drop', x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0.22 + rnd() * 0.45, age: 0, r: 2 + rnd() * rnd() * 10 });
+    }
+  }
+  function updateParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.age += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const f = Math.pow(p.t === 'drop' ? 0.05 : 0.3, dt); p.vx *= f; p.vy *= f;
+      if (p.age >= p.life) {
+        if (p.t === 'drop' && voidc.style.display !== 'none') stampBlob(p.x, p.y, p.r, Math.atan2(p.vy, p.vx), true);
+        parts.splice(i, 1);
+      }
+    }
+  }
+  function sparkle(x, y, n) {
+    for (let i = 0; i < n; i++) parts.push({ t: 'spark', x: x + (rnd() - 0.5) * 70, y: y + (rnd() - 0.5) * 50, vx: (rnd() - 0.5) * 30, vy: -20 - rnd() * 30, life: 0.5 + rnd() * 0.4, age: 0, c: rnd() < 0.5 ? '#ffd34a' : '#ffffff' });
+  }
+
+  // ---------- Đám khói hoạt hình (pixel) ----------
+  const puffCache = new Map(), puffs = [];
+  function puffImg(R) {
+    if (puffCache.has(R)) return puffCache.get(R);
+    const sz = Math.ceil(R * 3.4), c = document.createElement('canvas'); c.width = c.height = sz;
+    const g = c.getContext('2d'), im = g.createImageData(sz, sz), d = im.data, C = sz / 2;
+    const circles = [[0, 0, R * 0.66], [-R * 0.18, R * 0.1, R * 0.5]];
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.3, rr = R * (0.36 + 0.07 * ((i * 7) % 3)); circles.push([Math.cos(a) * R * 0.64, Math.sin(a) * R * 0.64, rr]); }
+    const A = new Uint8Array(sz * sz);
+    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+      for (const [cx, cy, r] of circles) { const dx = x - C - cx, dy = y - C - cy; if (dx * dx + dy * dy <= r * r) { A[y * sz + x] = 1; break; } }
+    }
+    const at = (x, y) => (x < 0 || y < 0 || x >= sz || y >= sz) ? 0 : A[y * sz + x];
+    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= sz || y >= sz) return; const k = (y * sz + x) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255; };
+    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+      if (!A[y * sz + x]) continue;
+      if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) put(x, y, [24, 24, 32]);
+      else put(x, y, at(x + 2, y - 2) ? [255, 255, 255] : [176, 216, 240]);
+    }
+    for (let i = 0; i < 7; i++) {                    // gai nhọn toả ra như ảnh tham khảo
+      const a = i / 7 * 6.283 + 0.55, L0 = R * 0.92, L1 = R * (1.4 + 0.25 * (i % 2));
+      for (let t = 0; t <= 1; t += 0.02) {
+        const rr = L0 + (L1 - L0) * t, w = (1 - t) * 2.4, px = C + Math.cos(a) * rr, py = C + Math.sin(a) * rr, nx = -Math.sin(a), ny = Math.cos(a);
+        for (let s = -w; s <= w; s += 0.5) { const x = Math.round(px + nx * s), y = Math.round(py + ny * s); if (!at(x, y)) put(x, y, [24, 24, 32]); }
+      }
+    }
+    g.putImageData(im, 0, 0);
+    puffCache.set(R, c); return c;
+  }
+  function addPuff(x, y, big) { puffs.push({ x, y, t: 0, dur: 0.5, R: big ? 21 : 15 }); }
+  function drawPuffs() {
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i], u = p.t / p.dur;
+      if (u >= 1) { puffs.splice(i, 1); continue; }
+      const g = clamp(u / 0.32);
+      const R = Math.max(3, Math.round(p.R * (1 - Math.pow(1 - g, 3)) * (1 + 0.06 * (u > 0.32 ? (u - 0.32) : 0))));
+      const img = puffImg(R);
+      fx.globalAlpha = u > 0.55 ? 1 - (u - 0.55) / 0.45 : 1;
+      fx.drawImage(img, Math.round(p.x / S - img.width / 2), Math.round(p.y / S - img.height / 2 - u * 6));
+      fx.globalAlpha = 1;
+    }
+  }
+
+  // ---------- Pha 1: cọ sơn nền ----------
+  const BW = 190, ROWS = 6;
+  const segs = [];
+  (function buildBrush() {
+    const ys = Array.from({ length: ROWS }, (_, k) => 68 + k * (728 / (ROWS - 1)));
+    segs.push({ x0: -340, y0: -200, x1: -70, y1: ys[0] - 14, dur: 0.25, kind: 'in' });
+    for (let k = 0; k < ROWS; k++) {
+      const dir = k % 2 ? -1 : 1, xa = dir > 0 ? -70 : 1606, xb = dir > 0 ? 1606 : -70;
+      segs.push({ x0: xa, y0: ys[k] - 14, x1: xb, y1: ys[k] + 14, dur: 0.27, kind: 'row', row: k });
+      if (k < ROWS - 1) segs.push({ x0: xb, y0: ys[k] + 14, x1: xb, y1: ys[k + 1] - 14, dur: 0.09, kind: 'turn', row: k });
+    }
+    segs.push({ x0: -70, y0: ys[ROWS - 1] + 14, x1: 800, y1: 470, dur: 0.3, kind: 'out' });
+    let t = 0; segs.forEach((s) => { s.t0 = t; t += s.dur; }); segs.total = t;
+  })();
+  function brushAt(T) {
+    let s = segs[segs.length - 1];
+    for (const q of segs) if (T < q.t0 + q.dur) { s = q; break; }
+    const u = clamp((T - s.t0) / s.dur), e = s.kind === 'in' ? easeOut(u) : s.kind === 'out' ? easeOut(u) : smooth(u);
+    let x = s.x0 + (s.x1 - s.x0) * e, y = s.y0 + (s.y1 - s.y0) * e;
+    if (s.kind === 'row') y += Math.sin(x * 0.012 + s.row) * 9;
+    return { x, y, seg: s };
+  }
+  let brush = { x: -340, y: -200, vis: false, last: null };
+  const halfAt = (x, row) => BW / 2 + Math.sin(x * 0.011 + row * 1.7) * 8 + Math.sin(x * 0.047 + row * 3.1) * 4;
+  const PAINT_TAN = '184,132,86';
+  function paintTo(x0, y0, x1, y1, row) {
+    const dx = x1 - x0, dy = y1 - y0, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7)), dir = dx >= 0 ? 1 : -1;
+    vx.fillStyle = '#000';
+    for (let i = 1; i <= n; i++) {
+      const x = x0 + dx * i / n, y = y0 + dy * i / n;
+      const half = halfAt(x, row);
+      vx.fillRect(x - 6, y - half, 12, half * 2);
+      for (let j = 0; j < 4; j++) { const up = rnd() < 0.5 ? -1 : 1; vx.fillRect(x - 4, y + up * (half + rnd() * 12) - 1.5, 6 + rnd() * 14, 3); }   // lông cọ xơ ở mép
+      if (i % 2 === 0) for (let j = 0; j < 3; j++) {                       // vệt lông cọ trên mặt sơn
+        sx.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.16)' : 'rgba(150,95,55,.07)';
+        sx.fillRect(x - 5, y - half + rnd() * half * 2, 14 + rnd() * 22, 1 + rnd() * 2.2);
+      }
+      // ---- sơn ướt: gờ sơn dày ở mép, vệt bóng, lông cọ kéo dài (lớp gloss tự mờ dần khi sơn khô)
+      if (i % 2 === 0) {
+        gx.fillStyle = 'rgba(255,255,255,0.38)'; gx.fillRect(x - 7, y - half * 0.5 + Math.sin(x * 0.03 + row) * 3, 16, 2.2);
+        gx.fillStyle = 'rgba(' + PAINT_TAN + ',0.30)'; gx.fillRect(x - 7, y + half - 6, 16, 3.2); gx.fillRect(x - 7, y - half + 1, 16, 2.4);
+        for (let j = 0; j < 3; j++) { gx.fillStyle = rnd() < 0.55 ? 'rgba(255,255,255,0.22)' : 'rgba(' + PAINT_TAN + ',0.16)'; gx.fillRect(x - dir * rnd() * 20 - 8, y - half * 0.85 + rnd() * half * 1.7, 22 + rnd() * 46, 1 + rnd() * 1.4); }
+      }
+    }
+  }
+  // ---- sơn chảy: vệt chảy xuống từ mép dưới nét cọ + giọt rơi từ cọ
+  const runs = [], falls = [];
+  function addRun(x, y, delay) { runs.push({ x, y, w: 5 + rnd() * 7, delay, age: 0, v: 120 + rnd() * 190, L: 40 + rnd() * rnd() * 190, len: 0, wob: rnd() * 6.28, end: false }); }
+  function addFall(x, y, vy) { falls.push({ x, y, vx: (rnd() - 0.5) * 24, vy, r: 2 + rnd() * 3.2, age: 0, life: 0.16 + rnd() * 0.2 }); }
+  function stepRuns(dt) {
+    vx.fillStyle = '#000';
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const r = runs[i]; r.age += dt; if (r.age < r.delay) continue;
+      if (r.len < r.L) {
+        const rem = 1 - r.len / r.L, dv = r.v * (0.18 + 0.82 * rem * rem) * dt, y0 = r.y + r.len; r.len += dv;
+        const w = r.w * (0.82 + 0.18 * Math.sin(r.wob + r.len * 0.05)), xx = r.x + Math.sin(r.wob + r.len * 0.03) * 1.5;
+        vx.fillRect(xx - w / 2, y0 - 1, w, dv + 2); vx.beginPath(); vx.arc(xx, y0 + dv, w * 0.78, 0, 7); vx.fill();     // mở lớp đen -> lộ sơn
+        gx.fillStyle = 'rgba(' + PAINT_TAN + ',0.34)'; gx.fillRect(xx - w / 2, y0 - 1, w, dv + 2);
+        gx.fillStyle = 'rgba(255,255,255,0.5)'; gx.fillRect(xx - w / 2 + 1, y0 - 1, Math.max(1, w * 0.22), dv + 2);
+        gx.fillStyle = 'rgba(' + PAINT_TAN + ',0.2)'; gx.beginPath(); gx.arc(xx, y0 + dv, w * 0.78, 0, 7); gx.fill();
+        gx.fillStyle = 'rgba(255,255,255,0.55)'; gx.fillRect(xx - w * 0.28, y0 + dv - w * 0.35, Math.max(1.5, w * 0.2), Math.max(1.5, w * 0.2));
+      } else if (!r.end) { r.end = true; if (rnd() < 0.55) addFall(r.x, r.y + r.len + r.w * 0.5, 30); runs.splice(i, 1); }
+    }
+  }
+  function stepFalls(dt) {
+    vx.fillStyle = '#000';
+    for (let i = falls.length - 1; i >= 0; i--) {
+      const f = falls[i]; f.age += dt;
+      const ny = f.y + f.vy * dt + 0.5 * 2200 * dt * dt; f.vy += 2200 * dt;
+      f.y = ny; f.x += f.vx * dt;
+      if (f.age >= f.life || f.y > 880) {
+        if (f.y <= 880) {
+          vx.beginPath(); vx.ellipse(f.x, f.y, f.r * 1.8, f.r * 1.2, 0, 0, 7); vx.fill();                       // giọt bắn tung toé khi chạm xuống
+          gx.fillStyle = 'rgba(' + PAINT_TAN + ',0.3)'; gx.beginPath(); gx.ellipse(f.x, f.y, f.r * 1.8, f.r * 1.2, 0, 0, 7); gx.fill();
+          gx.fillStyle = 'rgba(255,255,255,0.5)'; gx.fillRect(f.x - f.r * 0.6, f.y - f.r * 0.5, f.r * 0.7, f.r * 0.45);
+          for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = f.r * (2 + rnd() * 2.4); vx.beginPath(); vx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d * 0.6, 0.8 + rnd() * 1.6, 0, 7); vx.fill(); }
+        }
+        falls.splice(i, 1);
+      }
+    }
+  }
+  function fadeLayers(n) {                      // bóng ướt + vết chì mờ dần
+    if (n % 2 === 0) { gx.globalCompositeOperation = 'destination-out'; gx.fillStyle = 'rgba(0,0,0,0.09)'; gx.fillRect(0, 0, 1536, 864); gx.globalCompositeOperation = 'source-over'; }
+    if (phase === 'pencil' || phase === 'poof2') { lx.globalCompositeOperation = 'destination-out'; lx.fillStyle = 'rgba(0,0,0,0.05)'; lx.fillRect(0, 0, 1536, 864); lx.globalCompositeOperation = 'source-over'; }
+  }
+  let dripAcc = 0;
+  function stepPaint(T, dt) {
+    const b = brushAt(T), prev = brush.last || { x: b.x, y: b.y };
+    const kind = b.seg.kind;
+    if (kind === 'row' || kind === 'turn') {
+      paintTo(prev.x, prev.y, b.x, b.y, b.seg.row || 0);
+      const dx = b.x - prev.x, dy = b.y - prev.y, sp = Math.hypot(dx, dy) / dt;
+      if (sp > 1) spawnDrops(b.x, b.y, dx, dy, sp, false);
+      if (kind === 'row') {
+        const half = halfAt(b.x, b.seg.row || 0), dir = dx >= 0 ? 1 : -1;
+        if (rnd() < Math.hypot(dx, dy) / 70 * 0.13) addRun(b.x - dir * rnd() * 90, b.y + half - 4, rnd() * 0.12);           // vệt sơn chảy xuống từ mép nét cọ
+        dripAcc += dt; if (dripAcc > 0.05) { dripAcc = 0; addFall(b.x - dir * (20 + rnd() * 70), b.y + half - 2, 20 + rnd() * 80); }   // giọt rơi từ lông cọ
+      }
+    }
+    if (brush.seg && brush.seg !== b.seg && brush.seg.kind === 'row') {        // cuối mỗi đường quét: văng mực thành chùm
+      spawnDrops(prev.x, prev.y, b.x - prev.x, b.y - prev.y, 1, true);
+    }
+    brush.seg = b.seg; brush.x = b.x; brush.y = b.y; brush.last = { x: b.x, y: b.y };
+  }
+
+
+  // ---------- Pha 2: bút chì vẽ ----------
+  let tasks = [], taskTotal = 0, taskDone = 0, penTip = { x: 80, y: 110 };
+  function buildTasks() {
+    tasks = []; taskDone = 0;
+    let last = null;
+    const add = (start, dur, tip, upd, wiggle) => {
+      if (last) tasks.push({ dur: 0.05, tip: ((a, b) => (p) => ({ x: a.x + (b.x - a.x) * smooth(p), y: a.y + (b.y - a.y) * smooth(p) }))(last, start), upd: null, move: true });
+      tasks.push({ dur, tip, upd, wiggle });
+      last = tip(1);
+    };
+    const T = pos(title), R = pos(rule);
+    add({ x: T.x, y: T.y + T.h * 0.55 }, 0.5,
+      (p) => ({ x: T.x + smooth(p) * T.w, y: T.y + T.h * 0.55 + Math.sin(p * 44) * 26 }),
+      (p) => wipe(title, smooth(p)), true);
+    add({ x: R.x, y: R.y }, 0.2,
+      (p) => ({ x: R.x + smooth(p) * R.w, y: R.y }),
+      (p) => wipe(rule, smooth(p)));
+    cards.forEach((m, k) => {
+      const B = pos(m.el), H = pos(m.h3), P = pos(m.p), bd = borders[k];
+      const a0 = bd.path.getPointAtLength(0);
+      add({ x: a0.x, y: a0.y }, 0.28,
+        (p) => { const q = bd.path.getPointAtLength(bd.len * smooth(p)); return { x: q.x, y: q.y }; },
+        (p) => { bd.path.style.strokeDashoffset = bd.len * (1 - smooth(p)); m.el.style.background = 'rgba(255,244,232,' + (0.55 * smooth(p)).toFixed(3) + ')'; });
+      add({ x: H.x, y: H.y + H.h * 0.6 }, 0.18,
+        (p) => ({ x: H.x + smooth(p) * H.w, y: H.y + H.h * 0.6 + Math.sin(p * 30) * 8 }),
+        (p) => wipe(m.h3, smooth(p)), true);
+      add({ x: P.x, y: P.y + 14 }, 0.3,
+        (p) => { const u = p * 3, row = Math.floor(Math.min(2.999, u)), f = u - row; return { x: P.x + (row % 2 ? 1 - f : f) * Math.min(P.w, 440), y: P.y + 14 + row * 36 + Math.sin(p * 40) * 6 }; },
+        (p) => { m.p.style.clipPath = 'inset(-6px ' + ((1 - smooth(p)) * 100).toFixed(2) + '% -6px -12px)'; }, true);
+    });
+    const F = pos(photo);
+    add({ x: F.x, y: F.y }, 0.4,
+      (p) => { const u = p * 6, row = Math.floor(Math.min(5.999, u)), f = u - row; return { x: F.x + (row % 2 ? 1 - f : f) * F.w, y: F.y + F.h * p }; },
+      (p) => { photo.style.clipPath = 'inset(0 0 ' + ((1 - p) * 100).toFixed(2) + '% 0)'; tapes.forEach((t) => { t.style.opacity = p > 0.85 ? '1' : '0'; }); });
+    let t = 0; tasks.forEach((q) => { q.t0 = t; t += q.dur; }); taskTotal = t;
+  }
+  let leadPrev = null;
+  function graphite(x0, y0, x1, y1) {                   // nét chì than: vài sợi lệch nhau + hạt than
+    const d = Math.hypot(x1 - x0, y1 - y0); if (d < 0.4) return;
+    lx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) {
+      const o = (rnd() - 0.5) * 3.4;
+      lx.strokeStyle = 'rgba(' + (54 + k * 10) + ',' + (48 + k * 8) + ',' + (46 + k * 6) + ',' + (0.2 + rnd() * 0.22).toFixed(2) + ')'; lx.lineWidth = 0.9 + rnd() * 1.3;
+      lx.beginPath(); lx.moveTo(x0 + o, y0 + o * 0.6); lx.lineTo(x1 + o, y1 + o * 0.6); lx.stroke();
+    }
+    for (let j = 0, n = Math.ceil(d / 3.5); j < n; j++) {
+      const u = rnd(); lx.fillStyle = 'rgba(40,36,34,' + (0.18 + rnd() * 0.35).toFixed(2) + ')';
+      lx.fillRect(x0 + (x1 - x0) * u + (rnd() - 0.5) * 6, y0 + (y1 - y0) * u + (rnd() - 0.5) * 6, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+    }
+  }
+  function stepPencil(tt, dt) {
+    if (tt < 0) return;
+    let i = tasks.findIndex((q) => tt < q.t0 + q.dur); if (i < 0) i = tasks.length - 1;
+    for (; taskDone < i; taskDone++) if (tasks[taskDone].upd) tasks[taskDone].upd(1);
+    const q = tasks[i], p = clamp((tt - q.t0) / q.dur);
+    penTip = q.tip(p);
+    if (q.upd && !q.move) { if (leadPrev) graphite(leadPrev.x, leadPrev.y, penTip.x, penTip.y); leadPrev = { x: penTip.x, y: penTip.y }; } else leadPrev = null;
+    if (q.upd) { q.upd(p); if (!q.move && rnd() < 0.8) parts.push({ t: 'dust', x: penTip.x + (rnd() - 0.5) * 10, y: penTip.y + 4, vx: (rnd() - 0.5) * 50, vy: 20 + rnd() * 60, life: 0.35 + rnd() * 0.3, age: 0, c: rnd() < 0.5 ? '#8a8077' : '#5a5048' }); }
+  }
+
+  // ---------- Gió: lịch các cơn gió ----------
+  const FIRST_GUST = 1.2, PERIOD = 6.0, GUST_LEN = 3.2;
+  // độ mạnh cơn gió 0..1 theo thời gian t (giây)
+  function gust(t) {
+    if (t < FIRST_GUST) return 0;
+    const u = ((t - FIRST_GUST) % PERIOD) / GUST_LEN;
+    return u >= 1 ? 0 : Math.pow(Math.sin(Math.PI * u), 2);
+  }
+  const gustIndex = (t) => Math.floor((t - FIRST_GUST) / PERIOD);
+
+  // ---------- Ảnh: dao động nhẹ (lò xo giảm chấn), gió thổi từ trái sang phải ----------
+  const pic = document.getElementById('pic');
+  let theta = 0, omega = 0;              // radian
+  const K = 9, DAMP = 2.8, PUSH = 0.36;  // lò xo mềm, ma sát vừa: đung đưa chậm, ít dội lại (đỉnh ≈ 2 độ)
+
+  // ---------- Pixel: lá bay + vệt gió ----------
+  const wind = document.getElementById('wind'), g = wind.getContext('2d');
+  const CELL = 6;
+  const LEAF = [
+    "......RRRR......",
+    "....RRLLLGRR....",
+    "..RRLLLGGGGGRR..",
+    "RRDDDDDDDDDDGRRR",
+    "..RRGGGGGGGGRR..",
+    "....RRGGGGRR....",
+    "......RRRR......"
+  ];
+  const LEAF_COL = { R: '#1d5a2c', L: '#8fe07a', G: '#3fb04f', D: '#2c8a3c' };
+  function drawLeaf(x, y, ang, s, a) {
+    g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(ang);
+    const w = LEAF[0].length, h = LEAF.length;
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      const col = LEAF_COL[LEAF[r][c]]; if (!col) continue;
+      g.fillStyle = col; g.fillRect((c - w / 2) * CELL * s, (r - h / 2) * CELL * s, CELL * s + .5, CELL * s + .5);
+    }
+    g.restore();
+  }
+
+  // Vệt gió: dải điểm trắng chạy dọc theo một đường cong (có bóng xanh nhạt để thấy được trên nền be)
+  function drawStreak(s, t) {
+    const age = t - s.t0; if (age < 0 || age > s.life) return;
+    const p = age / s.life, head = p * (s.len + s.tail), tail = head - s.tail;
+    const fade = Math.sin(Math.PI * p);
+    for (let d = Math.max(0, tail); d <= Math.min(head, s.len); d += CELL * 1.0) {
+      const x = s.x0 + d, y = s.y0 + Math.sin(d / s.wl + s.ph) * s.amp + d * s.slope;
+      const px = Math.round(x / CELL) * CELL, py = Math.round(y / CELL) * CELL;
+      g.globalAlpha = fade * 0.75; g.fillStyle = '#8fb4d6'; g.fillRect(px, py + CELL, CELL, CELL * 0.6);
+      g.globalAlpha = fade * 0.95; g.fillStyle = '#ffffff'; g.fillRect(px, py, CELL, CELL);
+    }
+  }
+  // Xoáy gió nhỏ (đường xoắn ốc pixel)
+  function drawSwirl(s, t) {
+    const age = t - s.t0; if (age < 0 || age > s.life) return;
+    const p = age / s.life, fade = Math.sin(Math.PI * p), cx = s.x + age * s.drift, cy = s.y;
+    const turns = Math.min(1, p * 2) * 2.4 * Math.PI * 2;
+    for (let a = 0; a < turns; a += 0.28) {
+      const r = 6 + a * 4.2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.85;
+      const px = Math.round(x / CELL) * CELL, py = Math.round(y / CELL) * CELL;
+      g.globalAlpha = fade * 0.75; g.fillStyle = '#8fb4d6'; g.fillRect(px, py + CELL, CELL, CELL * 0.6);
+      g.globalAlpha = fade * 0.95; g.fillStyle = '#fff'; g.fillRect(px, py, CELL, CELL);
+    }
+  }
+
+  const wr = (a, b) => a + Math.random() * (b - a);
+  let leaves = [], streaks = [], swirls = [], lastSpawnIdx = -1, lastT = 0;
+
+  // ---------- Chữ: mỗi cơn gió làm vài chữ ngẫu nhiên đung đưa nhẹ (gió tới đâu, chữ lắc tới đó) ----------
+  const WORDS = [];
+  document.querySelectorAll('#slide3 .title, #slide3 .card h3, #slide3 .card p').forEach((el) => {
+    const words = el.textContent.trim().split(/\s+/);
+    el.textContent = '';
+    words.forEach((w, i) => {
+      const sp = document.createElement('span'); sp.className = 'w'; sp.textContent = w; el.appendChild(sp); WORDS.push(sp);
+      if (i < words.length - 1) el.appendChild(document.createTextNode(' '));
+    });
+  });
+  let sways = [];
+  function spawnSways(t) {
+    const sr = document.getElementById('slide3').getBoundingClientRect(), k = sr.width / 1536;
+    const pool = WORDS.filter((w) => !sways.some((s) => s.el === w));
+    for (let i = 0, n = 6 + Math.floor(Math.random() * 4); i < n && pool.length; i++) {
+      const el = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      const r = el.getBoundingClientRect(), x = (r.left + r.width / 2 - sr.left) / k;
+      sways.push({ el, t0: t + 0.2 + Math.min(2.2, Math.max(0, x) / 650) + wr(0, 0.4), dur: wr(2.4, 3.2), A: wr(6, 10), R: wr(3, 6) });
+    }
+  }
+  function updateSways(t) {
+    sways = sways.filter((s) => {
+      const u = (t - s.t0) / s.dur;
+      if (u < 0) return true;
+      if (u >= 1) { s.el.style.transform = ''; return false; }
+      const e = Math.sin(u * Math.PI * 2 * 1.15) * Math.pow(1 - u, 2);   // nghiêng theo gió rồi đung đưa tắt dần
+      s.el.style.transform = `translate(${(e * s.A).toFixed(2)}px, ${(-Math.abs(e) * 1.6).toFixed(2)}px) rotate(${(e * s.R).toFixed(2)}deg)`;
+      return true;
+    });
+  }
+
+  // Mỗi cơn gió sinh ra vệt gió, xoáy và lá bay ngang màn hình (đủ để thấy rõ nhưng không rối)
+  function spawnGust(t) {
+    spawnSways(t);
+    for (let i = 0; i < 6; i++) {
+      streaks.push({ t0: t + wr(0, 1.1), life: wr(1.1, 1.7), x0: wr(-120, 500), y0: wr(210, 800), len: wr(520, 900),
+                     tail: wr(260, 420), wl: wr(80, 150), ph: wr(0, 6.3), amp: wr(8, 22), slope: wr(-0.03, 0.05) });
+    }
+    for (let i = 0; i < 2; i++) swirls.push({ t0: t + wr(0.3, 1.4), life: wr(1.4, 1.9), x: wr(150, 1300), y: wr(230, 780), drift: wr(60, 140) });
+    const n = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      leaves.push({ t0: t + wr(0, 1.5), x0: -80, y0: wr(200, 760), v: wr(420, 640), amp: wr(30, 70), f: wr(2.2, 3.6),
+                    ph: wr(0, 6.3), s: wr(0.8, 1.35), spin: wr(-1.2, 1.2), a: wr(-0.3, 0.3) });
+    }
+  }
+
+  let t0 = 0;
+  function frame(now) {
+    const t = (now - t0) / 1000, dt = Math.min(0.033, t - lastT); lastT = t;
+
+    // vật lý ảnh: lực gió đẩy sang phải (xoay ngược chiều kim đồng hồ), ảnh đàn hồi quay về
+    const breeze = 0.004 * Math.sin(t * 1.1);                       // gió nhẹ liên tục
+    const alpha = -K * theta - DAMP * omega - PUSH * gust(t);
+    omega += alpha * dt; theta += omega * dt;
+    const a = theta + breeze;
+    pic.style.transform = `translateX(${(-a * 90).toFixed(2)}px) rotate(${(a * 180 / Math.PI).toFixed(3)}deg)`;
+
+    updateSways(t);
+
+    // sinh hiệu ứng khi bắt đầu cơn gió mới
+    const gi = gustIndex(t);
+    if (t >= FIRST_GUST && gi !== lastSpawnIdx) { lastSpawnIdx = gi; spawnGust(t); if (window.parent !== window) window.parent.postMessage({ type: 'wind-gust' }, '*'); }
+
+    // vẽ lớp pixel
+    g.clearRect(0, 0, 1536, 864);
+    streaks = streaks.filter(s => t - s.t0 <= s.life); streaks.forEach(s => drawStreak(s, t));
+    swirls = swirls.filter(s => t - s.t0 <= s.life); swirls.forEach(s => drawSwirl(s, t));
+    leaves = leaves.filter(l => (t - l.t0) * l.v + l.x0 < 1700);
+    for (const l of leaves) {
+      const age = t - l.t0; if (age < 0) continue;
+      const x = l.x0 + age * l.v, y = l.y0 + Math.sin(age * l.f + l.ph) * l.amp;
+      const ang = l.a + Math.sin(age * l.f + l.ph + 1.2) * 0.55 + age * l.spin * 0.4;
+      const edge = Math.min(1, x / 120, (1700 - x) / 120);
+      drawLeaf(Math.round(x / 2) * 2, Math.round(y / 2) * 2, ang, l.s, Math.max(0, edge));
+    }
+    g.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  // ---------- Pha 3: gió thổi (như bản cũ của slide 3) ----------
+  let windOn = false;
+  function startWind() {
+    if (windOn) return; windOn = true;
+    t0 = performance.now(); requestAnimationFrame(frame);
+  }
+
+  // ---------- Máy trạng thái ----------
+  let phase = 'load', T = 0, started = false, raf = 0, acc = 0, lastNow = 0;
+  const post = (state) => { if (window.parent !== window) window.parent.postMessage({ type: 'anim-state', state }, '*'); };
+  const FIX = 1 / 60;
+  // âm thanh do trang cha phát (đã giải mã sẵn, theo âm lượng chung): cọ = file của bạn (2 lượt nối nhau), bút chì = tiếng tự tạo khớp từng nét
+  let sfxQuiet = false, sf = [false, false], stepN = 0;
+  const sfx = (name, rate) => { if (sfxQuiet || window.parent === window) return; window.parent.postMessage({ type: 'sfx', name, rate: rate || 1 }, '*'); };
+
+  function step(dt) {
+    T += dt; stepN++;
+    puffs.forEach((p) => { p.t += dt; });
+    if (phase === 'paint') {
+      if (!sf[0] && T >= 0.05) { sf[0] = true; sfx('brush', 1); }
+      if (!sf[1] && T >= 1.0) { sf[1] = true; sfx('brush', 1.07); }
+      stepPaint(Math.min(T, segs.total), dt);
+      if (T >= segs.total) {
+        phase = 'poof1'; T = 0; addPuff(brush.x, brush.y, true);
+      }
+    } else if (phase === 'poof1') {
+      voidc.style.opacity = String(1 - clamp(T / 0.3));
+      if (T > 0.1) brush.vis = false;
+      if (T >= 0.45) {
+        voidc.style.display = 'none'; phase = 'pencil'; T = 0;
+        buildTasks(); penTip = tasks[0].tip(0); penVis = false; penPuffed = false; leadPrev = null;
+        leadc.style.transition = 'none'; leadc.style.opacity = '1'; sfx('pencil', 1);
+      }
+    } else if (phase === 'pencil') {
+      if (!penPuffed) { penPuffed = true; addPuff(penTip.x, penTip.y, false); }
+      if (T > 0.08) penVis = true;
+      const tt = T - 0.15;
+      stepPencil(tt, dt);
+      if (tt >= taskTotal) {
+        tasks.forEach((q) => { if (q.upd) q.upd(1); });
+        phase = 'poof2'; T = 0; addPuff(penTip.x, penTip.y, true);
+        leadc.style.transition = 'opacity .25s'; leadc.style.opacity = '0';
+      }
+    } else if (phase === 'poof2') {
+      if (T > 0.1) penVis = false;
+      if (T >= 0.3) { phase = 'done'; gx.clearRect(0, 0, 1536, 864); lx.clearRect(0, 0, 1536, 864); post('done'); startWind(); }
+    }
+    updateParts(dt); stepRuns(dt); stepFalls(dt); fadeLayers(stepN);
+  }
+  let penVis = false, penPuffed = false;
+
+  function draw() {
+    fx.clearRect(0, 0, 384, 216);
+    for (const p of parts) {
+      if (p.t === 'drop') { fx.fillStyle = '#f3e0cb'; const s = Math.max(1, Math.round(p.r / 3.5)); fx.fillRect(Math.round(p.x / S), Math.round(p.y / S), s, s); }
+      else if (p.t === 'dust') { fx.globalAlpha = 1 - p.age / p.life; fx.fillStyle = p.c; fx.fillRect(Math.round(p.x / S), Math.round(p.y / S), 1, 1); fx.globalAlpha = 1; }
+      else if (p.t === 'spark') {
+        if (Math.floor(p.age * 18) % 2) continue;
+        fx.fillStyle = p.c; const x = Math.round(p.x / S), y = Math.round(p.y / S);
+        fx.fillRect(x, y - 1, 1, 3); fx.fillRect(x - 1, y, 3, 1);
+      }
+    }
+    for (const f of falls) {                         // giọt sơn đang rơi (pixel): thân kem + đầu sáng
+      const px = Math.round(f.x / S), py = Math.round(f.y / S);
+      fx.fillStyle = '#c99468'; fx.fillRect(px, py - 1, 1, 2); fx.fillStyle = '#f7e9d3'; fx.fillRect(px, py + 1, 1, 1);
+    }
+    if (brush.vis) {
+      const jx = Math.round(Math.sin(T * 60) * 0.5), jy = Math.round(Math.cos(T * 47) * 0.5);
+      if (BSH) { fx.globalAlpha = 0.2; fx.drawImage(BSH, Math.round(brush.x / S - BRUSH_TIP[0] * SPR) + jx + 2, Math.round(brush.y / S - BRUSH_TIP[1] * SPR) + jy + 3, BRUSH.width * SPR, BRUSH.height * SPR); fx.globalAlpha = 1; }
+      fx.drawImage(BRUSH, Math.round(brush.x / S - BRUSH_TIP[0] * SPR) + jx, Math.round(brush.y / S - BRUSH_TIP[1] * SPR) + jy, BRUSH.width * SPR, BRUSH.height * SPR);
+      if (phase === 'paint' && brush.seg && (brush.seg.kind === 'row' || brush.seg.kind === 'turn')) {      // giọt sơn phồng dần ở đầu lông cọ rồi rơi
+        const u = (T * 6) % 1, h = 1 + Math.floor(u * 4), bx = Math.round(brush.x / S) + 3 + jx, by = Math.round(brush.y / S) + 7 + jy;
+        fx.fillStyle = '#c99468'; fx.fillRect(bx, by, 2, h + 1); fx.fillStyle = '#f7e9d3'; fx.fillRect(bx, by + h - 1, 1, 1);
+      }
+    }
+    if (penVis) {
+      const moving = phase === 'pencil', jx = moving ? Math.round((rnd() - 0.5) * 1.6) : 0, jy = moving ? Math.round((rnd() - 0.5) * 1.6) : 0;
+      if (PSH) { fx.globalAlpha = 0.2; fx.drawImage(PSH, Math.round(penTip.x / S - PENCIL_TIP[0] * SPR) + jx + 2, Math.round(penTip.y / S - PENCIL_TIP[1] * SPR) + jy + 3, PENCIL.width * SPR, PENCIL.height * SPR); fx.globalAlpha = 1; }
+      fx.drawImage(PENCIL, Math.round(penTip.x / S - PENCIL_TIP[0] * SPR) + jx, Math.round(penTip.y / S - PENCIL_TIP[1] * SPR) + jy, PENCIL.width * SPR, PENCIL.height * SPR);
+    }
+    drawPuffs();
+  }
+
+  function loop(now) {
+    raf = 0;
+    if (phase === 'wait' || phase === 'load') return;
+    acc += Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
+    while (acc >= FIX) { step(FIX); acc -= FIX; }
+    draw();
+    if (phase !== 'done') raf = requestAnimationFrame(loop);
+    else { fx.clearRect(0, 0, 384, 216); }
+  }
+  function kick() { if (!raf) { lastNow = performance.now(); acc = 0; raf = requestAnimationFrame(loop); } }
+
+  function start() {
+    if (phase !== 'wait') return;
+    phase = 'paint'; T = 0; brush.vis = true; brush.last = null; brush.seg = null; sf = [false, false]; dripAcc = 0;
+    post('busy'); kick();
+  }
+  function skip() {
+    if (phase === 'wait') start();
+    if (phase === 'done' || phase === 'load') return;
+    let guard = 0;
+    if (window.parent !== window) window.parent.postMessage({ type: 'sfx-stop' }, '*');
+    sfxQuiet = true;
+    while (phase !== 'done' && guard++ < 6000) step(1 / 30);
+    sfxQuiet = false;
+    parts.length = 0; puffs.length = 0; runs.length = 0; falls.length = 0; brush.vis = false; penVis = false;
+    gx.clearRect(0, 0, 1536, 864); lx.clearRect(0, 0, 1536, 864);
+    voidc.style.display = 'none';
+    tasks.forEach((q) => { if (q.upd) q.upd(1); });
+    startWind();
+    fx.clearRect(0, 0, 384, 216);
+  }
+  addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d) return;
+    if (d.type === 'anim-start') { if (phase === 'wait') start(); else if (phase !== 'done') skip(); }
+    else if (d.type === 'anim-skip') skip();
+  });
+  addEventListener('click', () => { if (phase === 'wait') start(); else if (phase !== 'done') skip(); });
+  addEventListener('keydown', (e) => {
+    if (!EMBED || window.parent === window) return;
+    if (e.key === 'Backspace') e.preventDefault();
+    window.parent.postMessage({ type: 'slide-key', key: e.key }, '*');
+  });
+  window.__anim = { step, skip, start, get phase() { return phase; }, get T() { return T; } };
+  // ---------- Khởi động: đợi phông + ảnh rồi báo "sẵn sàng" ----------
+  const imgs = [BRUSH, PENCIL, photo.querySelector('img')];
+  Promise.all([document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 700))]) : 0, ...imgs.map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))]).then(() => {
+    const shadowOf = (im) => { if (!im.width) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const q = c.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#2a1a10'; q.fillRect(0, 0, c.width, c.height); return c; };
+    BSH = shadowOf(BRUSH); PSH = shadowOf(PENCIL);
+    setupMeasure(); resetVisuals();
+    document.querySelector('.deck').style.visibility = 'visible';
+    phase = 'wait'; post('wait');
+  });
+})();
+</script>
+<script src="textfx.js"></script>
+<script>TextFX.init({ theme: 'sepia' });</script>
+</body>
+</html>

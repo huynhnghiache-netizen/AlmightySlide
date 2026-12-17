@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slide 9.5 - Sans Quiz</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --bg1: #1a1a2b; --bg2: #05050a; --line: #fff; --acc: #ffe000; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { font-family: 'Courier New', Courier, monospace; color: #fff; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 50% 50%; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, var(--bg1) 0%, var(--bg2) 85%); transition: background 1s; }
+  #stage.dark { --bg1: #1c0508; --bg2: #000; --line: #ff5566; --acc: #ff3344; }
+  #stage.dark::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px 40px rgba(120, 0, 10, .55); animation: flick 3s steps(1) infinite; }
+  @keyframes flick { 0%, 100% { opacity: 1 } 47% { opacity: .75 } 50% { opacity: 1 } 83% { opacity: .85 } }
+  #stage.gas { --bg1: #0b0518; --bg2: #000; --line: #8d63ff; --acc: #b794ff; }
+  #stage.gas::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 180px 50px rgba(70, 20, 140, .5); animation: gpulse 5s ease-in-out infinite; z-index: 2; }
+  @keyframes gpulse { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+  #stage.gas #deco i.h { background: #8d63ff; } #stage.gas #deco i.b { background: #4b3a82; }
+  #stage.gas #gasBig { filter: drop-shadow(0 0 16px rgba(141, 99, 255, .55)); }
+  #gasCv { position: absolute; pointer-events: none; z-index: 6; image-rendering: pixelated; }
+  .px { font-family: 'Press Start 2P', 'Courier New', monospace; }
+  img, canvas { image-rendering: pixelated; }
+
+  /* nút góc trên */
+  .ib { position: absolute; top: 18px; width: 48px; height: 48px; background: #000; border: 4px solid #fff; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 0 #000; z-index: 20; }
+  .ib svg { width: 26px; height: 26px; shape-rendering: crispEdges; }
+  .ib:hover { border-color: var(--acc); transform: translateY(-2px); }
+  .ib:active { transform: translateY(2px); }
+  #bPrev { left: 18px; } #bNext { left: 78px; } #bReset { left: 154px; }
+  #bX { left: 214px; top: 18px; border-color: #ff3344; display: none; }                 /* nút thoát nằm cạnh RESET (bên trái), không còn trùng chỗ nút bánh răng của trang chính ở góc phải */
+  #bX svg path { stroke: #ff3344; }
+  .hl { font-weight: normal; animation: hlp 1.1s steps(2) infinite; }
+  .hl.b { color: #5cc8ff; text-shadow: 0 0 8px #1f8fff, 0 0 18px rgba(31,143,255,.7); }
+  .hl.r { color: #ff5a5a; text-shadow: 0 0 8px #ff1f1f, 0 0 18px rgba(255,31,31,.7); }
+  .hl.p { color: #ffa030; text-shadow: 0 0 8px #ff7a00, 0 0 18px rgba(255,122,0,.7); }
+  @keyframes hlp { 0% { filter: brightness(1) } 50% { filter: brightness(1.35) } 100% { filter: brightness(1) } }
+  .tip { position: absolute; top: 72px; font: 8px 'Press Start 2P', monospace; color: rgba(255,255,255,.45); letter-spacing: 1px; pointer-events: none; }
+
+  /* Sans */
+  #sans { position: absolute; image-rendering: pixelated; transition: left .4s, top .4s, height .4s; filter: drop-shadow(0 0 10px rgba(255,255,255,.12)); }
+  #sansSp { position: absolute; display: none; image-rendering: pixelated; background-repeat: no-repeat; cursor: pointer; filter: drop-shadow(0 0 10px rgba(255,255,255,.12)); }
+  #sans { display: none; }
+  @keyframes shake { 0% { transform: translate(0, 0) rotate(0) } 20% { transform: translate(-2px, 1px) rotate(-.7deg) } 40% { transform: translate(2px, -1px) rotate(.7deg) } 60% { transform: translate(-1px, -1px) rotate(-.4deg) } 80% { transform: translate(1px, 1px) rotate(.4deg) } 100% { transform: translate(0, 0) rotate(0) } }
+  #yawn { position: absolute; font: 12px 'Press Start 2P', monospace; color: rgba(255,255,255,.7); display: none; animation: zz 2.4s steps(4) infinite; }
+  @keyframes zz { 0% { opacity: 0; transform: translateY(8px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translateY(-14px) } }
+
+  /* khung thoại */
+  #dlg { position: absolute; left: 70px; right: 70px; bottom: 26px; height: 132px; background: #000; border: 6px solid var(--line); padding: 20px 26px;
+    font: 17px/1.9 'Press Start 2P', 'Courier New', monospace; letter-spacing: 1px; display: none; z-index: 10; cursor: pointer; }
+  #dhead { position: absolute; left: 22px; top: 50%; width: 88px; margin-top: -42px; image-rendering: pixelated; animation: hd .5s steps(1) infinite; }
+  @keyframes hd { 0%,100% { transform: translate(0,0) } 33% { transform: translate(-1px,1px) } 66% { transform: translate(1px,0) } }
+  #dlg { padding-left: 132px !important; }
+  #dlg .who { left: 132px !important; }
+  #dlg .who { position: absolute; top: -17px; left: 22px; background: #000; padding: 0 10px; font-size: 12px; color: var(--acc); }
+  #dlg .nxt { position: absolute; right: 14px; bottom: 8px; font-size: 12px; animation: blink 1s steps(1) infinite; color: var(--acc); }
+  @keyframes blink { 50% { opacity: 0 } }
+  #dtrans { position: absolute; left: 132px; right: 60px; bottom: 10px; font: italic bold 22px/1.3 'Courier New', monospace; text-shadow: 0 0 10px rgba(141,99,255,.55); color: #b8a0ff; opacity: 0; transition: opacity .5s; letter-spacing: 0; }
+
+  /* màn chọn nhân vật */
+  #sel { position: absolute; inset: 0; display: none; }
+  #sel .ttl { position: absolute; top: 28px; width: 100%; text-align: center; font: min(22px, calc(92vw / 27)) 'Press Start 2P', monospace; text-shadow: 4px 4px 0 #8a0016; }
+  #sel .ttl { pointer-events: none; } #ttlMini { pointer-events: auto; cursor: default; display: inline-block; padding: 8px 4px; }
+  #stage.flo { --bg1: #0d2d19; --bg2: #000; --line: #a8ffbf; --acc: #7dff9a; }
+  #stage.flo::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 170px 50px rgba(0, 60, 25, .6); z-index: 2; }
+  #floSpr, #floBig, #fHead { filter: grayscale(1) contrast(1.15); }
+  #cFlo { overflow: visible; }
+  #selRow { position: absolute; left: 0; right: 0; top: 130px; display: flex; justify-content: center; gap: 60px; pointer-events: none; }
+  .chc { position: relative; width: 270px; height: 380px; border: 6px solid var(--line); background: rgba(0,0,0,.55); box-shadow: 0 0 0 4px #000, 0 0 28px rgba(255,255,255,.12); pointer-events: auto; }
+  #selCard { cursor: pointer; }
+  #selCard:hover { border-color: var(--acc); }
+  .chc.dis { opacity: .9; cursor: default; }
+  .chc .nm { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 22px 'Press Start 2P', monospace; }
+  .chc .spr { position: absolute; left: 50%; image-rendering: pixelated; }
+  #papSpr { width: 185px; height: 275px; margin-left: -92px; top: 22px; background: url(assets/papyrus.png) 0 0 / 400% 100% no-repeat; animation: pap .667s steps(4) infinite; }
+  @keyframes pap { from { background-position: 0 0 } to { background-position: 133.3333% 0 } }
+  #gasSpr { height: 280px; margin-left: -57px; top: 26px; }
+  #status { position: absolute; left: 50%; top: 540px; visibility: hidden !important; transform: translateX(-50%); font: 18px 'Press Start 2P', monospace; padding: 12px 22px; border: 5px solid; display: none; z-index: 3; background: #000; white-space: nowrap; }
+  #status.ok { color: #5dff7a; border-color: #5dff7a; text-shadow: 3px 3px 0 #0b4a17; }
+  #status.lost { color: #ff4455; border-color: #ff4455; text-shadow: 3px 3px 0 #5a0010; }
+  .chc .st { position: absolute; left: 50%; bottom: -62px; transform: translateX(-50%); font: 16px 'Press Start 2P', monospace; padding: 10px 18px; border: 5px solid; display: none; background: #000; white-space: nowrap; }
+  .chc .st.ok { color: #5dff7a; border-color: #5dff7a; text-shadow: 3px 3px 0 #0b4a17; }
+  .chc .st.lost { color: #ff4455; border-color: #ff4455; text-shadow: 3px 3px 0 #5a0010; }
+  #cGas:not(.dis) { cursor: pointer; } #cGas:not(.dis):hover { border-color: var(--acc); }
+  /* Gaster trong lúc chơi */
+  #gasBig { position: absolute; left: 100px; top: 110px; height: 350px; image-rendering: pixelated; display: none; filter: drop-shadow(0 0 14px rgba(255,255,255,.18)); }
+  @keyframes gvan { 0% { opacity: 1; transform: translateX(0) } 15% { opacity: .2; transform: translateX(-14px) skewX(8deg) } 30% { opacity: 1; transform: translateX(10px) } 45% { opacity: .1; transform: translateX(-20px) skewX(-10deg) } 60% { opacity: .8; transform: translateX(6px) } 100% { opacity: 0; transform: translateX(0) scaleY(.02) } }
+  #gasBig.van { animation: gvan .9s steps(1, end) forwards; }
+  #dhead.gas { object-fit: cover; object-position: top; height: 106px; margin-top: -53px; }
+  @keyframes ggl { 0% { transform: translate(0) } 10% { transform: translate(-9px, 2px) skewX(10deg); filter: hue-rotate(90deg) drop-shadow(0 0 10px #f0f) } 20% { opacity: .3; transform: translate(4px, 0) } 30% { transform: translate(11px, -3px) skewX(-12deg); opacity: 1 } 40% { clip-path: inset(30% 0 40% 0); transform: translate(-14px, 0) } 55% { clip-path: none; opacity: .45; transform: translate(6px, 2px) } 70% { opacity: 1; transform: translate(-4px, -2px) skewX(6deg); filter: hue-rotate(-70deg) } 100% { transform: none; clip-path: none; opacity: 1 } }
+  #gasBig.gl { animation: ggl .55s steps(1) forwards; }
+  #gasBig.flick { animation: gflick .35s steps(1) forwards; } @keyframes gflick { 0% { opacity: 0 } 25% { opacity: 1 } 50% { opacity: .2 } 75% { opacity: 1 } 100% { opacity: .6 } }
+  /* màn tổng kết */
+  #summary { position: absolute; left: 420px; right: 40px; top: 120px; display: none; text-align: center; font: 16px/2 'Press Start 2P', monospace; }
+  #summary.center { left: 0; right: 0; }
+  #summary .sn { font-size: 20px; color: var(--acc); margin-bottom: 18px; letter-spacing: 1px; }
+  #summary .sn.lost { color: #ff4455; } #summary .sn.ok { color: #5dff7a; }
+  #summary .sc { margin: 10px 0 6px; } #summary .sc canvas { transform: scale(1.6); }
+  #summary .sl { font-size: 14px; margin-top: 24px; opacity: .85; }
+  #summary .num { font-size: 72px; color: var(--acc); text-shadow: 5px 5px 0 #000; line-height: 1.3; animation: snum .5s steps(4); }
+  @keyframes snum { 0% { transform: scale(.3); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  #sX { position: absolute; left: 214px; top: 18px; width: 48px; height: 48px; background: #000; border: 5px solid #ff3344; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 5px 0 #000; z-index: 25; }
+  #sX svg { width: 30px; height: 30px; } #sX:hover { transform: translateY(-2px); background: #2a060b; }
+  /* rương */
+  #boxRow .bx { width: 150px; height: 112px; border: 0; background: none; box-shadow: none; padding: 0; overflow: visible; display: block; font: 12px 'Press Start 2P', monospace; transition: transform .15s; }
+  #boxRow .bx::before { display: none; }
+  #boxRow .bx .chs { width: 150px; height: 105px; display: block; overflow: visible; filter: drop-shadow(0 6px 0 rgba(0,0,0,.6)); }
+  #boxRow .bx .lid { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+  #boxRow .bx .inner { opacity: 0; transition: opacity .3s; }
+  #boxRow .bx.open .lid { transform: translateY(-30px) scaleY(.5); }
+  #boxRow .bx.open .inner { opacity: 1; }
+  #boxRow .bx:not(.open):hover { transform: translateY(-6px) rotate(-1.5deg); border: 0; }
+  #boxRow .bx.open { cursor: default; animation: none; background: none; }
+  #boxRow .bx.pick .chs { filter: drop-shadow(0 0 16px #c9a8ff) drop-shadow(0 6px 0 rgba(0,0,0,.6)); }
+  #boxRow .bx.other { opacity: .62; }
+  #boxRow .bx .lbl { position: absolute; left: 0; right: 0; bottom: -24px; text-align: center; color: var(--acc); opacity: 0; transition: opacity .4s; font-size: 14px; }
+  #boxRow .bx.open .lbl { opacity: 1; }
+  #boxRow .bx .num { position: absolute; left: 50%; top: -34px; transform: translateX(-50%); font: 22px 'Press Start 2P', monospace; color: #fff; text-shadow: 3px 3px 0 #000; z-index: 4; pointer-events: none; }
+  #boxRow .bx.pick .num { color: #c9a8ff; }
+  #boxRow .bx .glow { position: absolute; left: 50%; top: 18px; width: 340px; height: 340px; margin: -170px 0 0 -170px; pointer-events: none; opacity: 0; mix-blend-mode: screen; z-index: 0;
+    background: radial-gradient(circle, rgba(255,245,255,.95) 0, rgba(190,150,255,.55) 22%, rgba(141,99,255,0) 62%), repeating-conic-gradient(rgba(255,255,255,.32) 0 5deg, transparent 5deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 68%); mask-image: radial-gradient(circle, #000 25%, transparent 68%);
+    animation: glowOn 2.2s ease-out forwards, glowSpin 7s linear infinite; }
+  @keyframes glowOn { 0% { transform: scale(.2); opacity: 0 } 25% { opacity: 1 } 100% { transform: scale(1); opacity: .75 } }
+  @keyframes glowSpin { to { rotate: 360deg } }
+  #boxRow .bx.other .glow { width: 200px; height: 200px; margin: -100px 0 0 -100px; animation-duration: 1.4s, 7s; }
+  #boxRow .bx .cdy { position: absolute; left: 50%; top: 20px; margin-left: -17px; z-index: 3; pointer-events: none; image-rendering: pixelated; filter: drop-shadow(0 0 6px #fff); }
+  @keyframes cbob { 0%, 100% { translate: 0 0 } 50% { translate: 0 -8px } }
+  #boxes { top: 170px; }
+  #boxRow { margin-top: 130px; gap: 18px; }
+  /* 5 hộp phần thưởng */
+  #boxes { position: absolute; left: 380px; right: 30px; top: 150px; display: none; text-align: center; }
+  #boxes .info { font: 14px/2 'Press Start 2P', monospace; margin-bottom: 26px; }
+  #boxRow { display: flex; gap: 16px; justify-content: center; }
+  .bx { width: 112px; height: 150px; border: 6px solid var(--line); background: #000; position: relative; cursor: pointer; box-shadow: 0 6px 0 #000; font: 40px 'Press Start 2P', monospace; display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--acc); overflow: hidden; }
+  .bx::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 3px, transparent 3px 7px); animation: bxn .4s steps(2) infinite; pointer-events: none; }
+  @keyframes bxn { to { transform: translateY(7px) } }
+  .bx:not(.open):hover { border-color: var(--acc); transform: translateY(-4px); }
+  .bx.open { cursor: default; font-size: 16px; color: #fff; background: #0d0d14; animation: bxo .35s steps(3); }
+  .bx.open::before { display: none; }
+  .bx.open .n { font-size: 34px; color: var(--acc); margin-top: 8px; }
+  .bx.pick { border-color: #5dff7a; box-shadow: 0 0 0 4px #000, 0 0 26px rgba(93,255,122,.55); }
+  .bx.other { opacity: .55; }
+  @keyframes bxo { 0% { transform: scaleX(.1) } 100% { transform: scaleX(1) } }
+  #hint { position: absolute; left: 0; right: 0; top: 628px; text-align: center; font: 10px 'Press Start 2P', monospace; color: rgba(255,255,255,.55); }
+
+  /* câu hỏi */
+  #qa { position: absolute; left: 420px; right: 40px; top: 90px; bottom: 170px; display: none; flex-direction: column; justify-content: center; }
+  #qa .tag { font: 11px 'Press Start 2P', monospace; color: var(--acc); margin-bottom: 12px; letter-spacing: 1px; }
+  #qa .q { font: 15px/1.7 'Press Start 2P', 'Courier New', monospace; margin-bottom: 16px; min-height: 52px; }
+  #opts { display: grid; gap: 10px; }
+  #opts.c1 { grid-template-columns: 1fr; }
+  #opts.c2 { grid-template-columns: 1fr 1fr; }
+  .opt { text-align: left; background: #000; color: #fff; border: 4px solid var(--line); padding: 10px 12px 10px 46px; font: bold 15px/1.35 'Courier New', Courier, monospace; cursor: pointer; position: relative; min-height: 58px; display: flex; align-items: center; }
+  #opts.c1 .opt { font-size: 18px; min-height: 56px; }
+  .opt b { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font: 13px 'Press Start 2P', monospace; color: var(--acc); }
+  .opt:hover:not(.lock) { border-color: var(--acc); background: #15150a; }
+  .opt.good { border-color: #5dff7a; background: #07260d; }
+  .opt.bad { border-color: #ff4455; background: #2a060b; }
+  .opt.lock { cursor: default; }
+  #why { margin-top: 12px; border: 4px dashed #ff4455; background: rgba(40,0,6,.85); padding: 10px 14px; font: 14px/1.5 'Courier New', monospace; font-weight: bold; display: none; }
+  #why .h { font: 10px 'Press Start 2P', monospace; color: #ff4455; display: block; margin-bottom: 6px; }
+  #why .g { color: #5dff7a; display: block; margin-top: 6px; }
+
+  /* vòng quay */
+  #wheelBox { position: absolute; inset: 0; display: none; background: rgba(0, 0, 0, .8); z-index: 15; cursor: pointer; }
+  #wheelBox canvas { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -306px 0 0 -300px; filter: drop-shadow(0 0 30px rgba(255, 220, 120, .25)); }
+  #wheelBox .cap { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font: 22px 'Press Start 2P', monospace; color: var(--acc); text-shadow: 3px 3px 0 #000; animation: blink 1s steps(1) infinite; }
+  #wX { position: absolute; left: 214px; top: 18px; width: 48px; height: 48px; background: #000; border: 5px solid #ff3344; display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 5px 0 #000; z-index: 25; }
+  #wX svg { width: 30px; height: 30px; }
+  #wX:hover { transform: translateY(-2px); background: #2a060b; }
+
+  /* kèo cược + kết quả */
+  #gamble { position: absolute; left: 420px; right: 40px; top: 190px; display: none; text-align: center; }
+  #gamble .row { display: flex; gap: 30px; justify-content: center; margin-top: 28px; }
+  .big { font: 22px 'Press Start 2P', monospace; background: #000; color: #fff; border: 6px solid var(--line); padding: 20px 38px; cursor: pointer; box-shadow: 0 7px 0 #000; }
+  .big:hover { border-color: var(--acc); color: var(--acc); transform: translateY(-3px); }
+  #gamble .info { font: 14px/2 'Press Start 2P', monospace; }
+  #result { position: absolute; left: 420px; right: 40px; top: 150px; display: none; text-align: center; font: 16px/2.1 'Press Start 2P', monospace; }
+  #result .num { font-size: 44px; color: var(--acc); text-shadow: 4px 4px 0 #000; }
+
+  #hud { position: absolute; top: 24px; left: 0; right: 0; text-align: center; font: 14px 'Press Start 2P', monospace; display: none; pointer-events: none; }
+  #hud canvas { vertical-align: middle; margin-right: 8px; }
+  #hud b { color: var(--acc); }
+  #blk { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 40; transition: opacity .45s; }
+  #deco { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+  #deco i { position: absolute; bottom: -40px; width: 12px; height: 12px; background: var(--line); opacity: 0; animation: rise linear infinite; }
+  #deco i.h { background: #ff2a3c; width: 18px; height: 16px; clip-path: polygon(0 25%,25% 0,50% 25%,75% 0,100% 25%,100% 50%,50% 100%,0 50%); }
+  #deco i.b { width: 34px; height: 8px; background: #bdbdbd; }
+  @keyframes rise { 0% { transform: translateY(0) rotate(0); opacity: 0 } 10% { opacity: .3 } 90% { opacity: .3 } 100% { transform: translateY(-800px) rotate(200deg); opacity: 0 } }
+  #gust { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5; transition: opacity .15s; }
+  #gust i { position: absolute; height: 3px; background: rgba(255,255,255,.6); border-radius: 2px; animation: gw .5s linear infinite; }
+  @keyframes gw { from { transform: translateX(-260px) } to { transform: translateX(1500px) } }
+
+  /* Papyrus: nền cam đỏ ấm, bảng ô chữ + tháp spaghetti */
+  #stage.pap { --bg1: #2f1226; --bg2: #000; --line: #ffd23c; --acc: #ffd23c; }
+  #stage.pap::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 150px 60px rgba(0, 0, 0, .92); z-index: 2; }   /* viền đen quanh màn hình như Sans / Gaster */
+  #stage.pap #deco i.h { background: #ffd23c; } #stage.pap #deco i.b { background: #8a5a7a; }
+  #papBig { filter: drop-shadow(0 0 12px rgba(255,255,255,.16)); }
+  #papBig { position: absolute; left: -4px; top: 290px; width: 268px; height: 300px; display: none; z-index: 3; transform-origin: 50% 50%; }
+  #papSp { width: 100%; height: 100%; background: url(assets/papyrus-bw-anim.png?v=2) 0 0 / 400% 100% no-repeat; image-rendering: pixelated; animation: pap .667s steps(4) infinite; transform-origin: 50% 100%; }
+  @keyframes pbob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+  #papSp.hop { animation: pap .667s steps(4) infinite, pjump .75s ease-out; }
+  @keyframes pjump { 0% { transform: translateY(0) scale(1.08, .88) } 18% { transform: translateY(0) scale(.94, 1.1) } 50% { transform: translateY(-60px) scale(1, 1) } 82% { transform: translateY(0) scale(1.08, .9) } 100% { transform: translateY(0) scale(1, 1) } }
+  #papSpr { background-image: url(assets/papyrus-bw-anim.png?v=2) !important; background-size: 400% 100% !important; background-repeat: no-repeat !important; animation: pap .667s steps(4) infinite; width: 196px !important; height: 219px !important; margin-left: -98px !important; top: 92px !important; }
+  #papShelf { position: absolute; left: 24px; top: 76px; display: none; z-index: 4; }
+  #papShelf .lb { font: 9px 'Press Start 2P', monospace; color: var(--acc); margin-bottom: 6px; letter-spacing: 1px; }
+  #papShelf .row { display: flex; gap: 8px; }
+  #papShelf .sl { width: 62px; height: 62px; border: 4px dashed #8a5a7a; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; }
+  #papShelf .sl.on { border-style: solid; border-color: var(--line); }
+  #papShelf .sl canvas { width: 44px; height: 44px; image-rendering: pixelated; }
+  #papPot { position: absolute; left: 490px; top: 160px; width: 300px; height: 300px; background: url(assets/cauldron-px.png?v=1) 0 0 / 400% 100% no-repeat; image-rendering: pixelated; animation: pap .6s steps(4) infinite; display: none; z-index: 6; pointer-events: none; transform-origin: 50% 90%; }
+  #papFx .bub { position: absolute; border-radius: 50%; background: #6cc04a; border: 3px solid #3c8a2a; }
+  #papFx { position: absolute; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+  #papFx .plate { position: absolute; width: 90px; height: 38px; transform-origin: 50% 50%; filter: drop-shadow(0 4px 0 rgba(0,0,0,.5)); }
+  #papFx .flash { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #ffe9a0 35%, rgba(255,200,80,0) 70%); }
+  #papFx canvas { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 8px #fff); }
+  #papFx .bit { position: absolute; width: 10px; height: 10px; background: #ffcf4a; box-shadow: 0 0 0 2px #07030f; }
+  #dhead.pap { display: none; }
+  #fHead { position: absolute; left: 22px; top: 50%; width: 88px; height: 100px; margin-top: -50px; background: url(assets/flowey-talk2.png?v=1) 0 0 / 176px 100px no-repeat; image-rendering: pixelated; display: none; }
+  #floPick { position: absolute; left: 470px; top: 140px; width: 780px; display: none; text-align: center; z-index: 20; }
+  #floPick .fl { display: inline-block; margin: 0 26px; cursor: pointer; transition: transform .15s; } #floPick .fl:hover { transform: scale(1.08); } #floPick .fl canvas { width: 200px; height: 200px; image-rendering: pixelated; display: block; } #floPick .fl.got { cursor: default; transform: none; animation: flup .6s ease-out; } #floPick .fl.got canvas { filter: drop-shadow(0 0 12px #ffe23a); }
+  #floPick .fl { position: relative; } #floPick .gt { position: absolute; left: 0; right: 0; top: -30px; font-size: 16px; text-align: center; }
+  #floPick .cap { font-size: 14px; color: #ffe23a; margin-top: 22px; letter-spacing: 1px; } @keyframes flup { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-34px) scale(1.25); } 100% { transform: translateY(0) scale(1); } }
+  #pHead { position: absolute; left: 24px; top: 50%; width: 72px; height: 91.6px; margin-top: -46px; background: url(assets/papyrus-faces.png?v=1) 0 0 / 144px auto no-repeat; image-rendering: pixelated; display: none; }
+  #wsBox { position: absolute; left: 390px; right: 40px; top: 84px; bottom: 170px; display: none; flex-direction: column; align-items: center; justify-content: center; }
+  #wsBox .tag { font: 11px 'Press Start 2P', monospace; color: var(--acc); margin-bottom: 10px; letter-spacing: 1px; }
+  #wsBox .q { font: 17px/1.7 'Press Start 2P', monospace; text-align: center; margin-bottom: 12px; max-width: 800px; }
+  #wsBox .q b { color: var(--acc); border-bottom: 4px solid var(--acc); padding: 0 8px; letter-spacing: 3px; }
+  #wsBox .hintw { font: 10px 'Press Start 2P', monospace; opacity: .85; margin-bottom: 10px; }
+  #wsCards { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  #wsCards .card { width: 150px; height: 132px; background: #170713; border: 5px solid var(--line); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0; position: relative; font: 13px 'Press Start 2P', monospace; transition: transform .12s; touch-action: manipulation; }
+  #wsCards .card canvas { width: 54px; height: 54px; image-rendering: pixelated; }
+  #wsCards .card:hover { transform: translateY(-5px) rotate(-1.5deg); background: #2a0f22; }
+  #wsCards.lock .card { cursor: default; } #wsCards.lock .card:hover { transform: none; background: #170713; }
+  #wsCards .card.fresh { background: #5dff7a; color: #08240f; border-color: #fff; box-shadow: 0 0 24px #5dff7a; animation: cfresh .5s steps(2) 2; }
+  @keyframes cfresh { 50% { transform: scale(1.08) } }
+  #wsCards .card.rot { background: #1c200a; border-style: dashed; border-color: #8a9b3c; color: #9fae4a; }
+  #wsCards .card.rot canvas { animation: crot .4s steps(2) infinite; }
+  @keyframes crot { 50% { transform: translateY(2px) rotate(3deg) } }
+  #wsCards .card.rot::before { content: '~ ~ ~'; position: absolute; top: -14px; left: 0; right: 0; text-align: center; color: #9fae4a; letter-spacing: 6px; animation: stink 1s linear infinite; }
+  @keyframes stink { from { transform: translateY(8px); opacity: 1 } to { transform: translateY(-10px); opacity: 0 } }
+  #wsCards .card.rot::after { content: 'X'; position: absolute; right: 6px; top: 2px; color: #ff4455; font-size: 16px; }
+  #wsCards .card.dim { opacity: .4; }
+  #tower { position: absolute; left: 236px; bottom: 176px; width: 96px; display: none; flex-direction: column-reverse; align-items: center; z-index: 3; }
+  #tower svg { width: 90px; height: 38px; margin-top: -20px; filter: grayscale(1) drop-shadow(0 3px 0 rgba(0,0,0,.5)); animation: tpop .35s ease-out; } #tower svg:first-child { margin-top: 0; }
+  @keyframes tpop { 0% { transform: translateY(-40px) scale(1.2); opacity: 0 } 100% { transform: none; opacity: 1 } }
+  #tower.fall svg { animation: tfall 1.1s cubic-bezier(.5, 0, 1, .6) forwards; } #tower.fall svg:nth-child(2) { animation-delay: .1s; } #tower.fall svg:nth-child(3) { animation-delay: .2s; }
+  @keyframes tfall { 0% { transform: none } 20% { transform: rotate(-6deg) translateX(-4px) } 100% { transform: translate(120px, 300px) rotate(80deg); opacity: 0 } }
+  #papCdy { position: absolute; left: 270px; top: 380px; pointer-events: none; z-index: 5; }
+  #papCdy canvas { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 6px #fff); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <button class="ib" id="bPrev" title="Back to slide 9" aria-label="Back to slide 9"><svg viewBox="0 0 8 8"><path d="M1 1h2v6H1zM7 1v6L3 4z" fill="#fff"/></svg></button>
+  <button class="ib" id="bNext" title="Skip to the last slide" aria-label="Skip to the last slide"><svg viewBox="0 0 8 8"><path d="M5 1h2v6H5zM1 1v6l4-3z" fill="#fff"/></svg></button>
+  <button class="ib" id="bReset" title="Reset questions" aria-label="Reset questions"><svg viewBox="0 0 8 8"><path d="M2 2h3V1h1v1h1v3H6v1H5v1H3V6H2V5H1V3h1zM3 3v2h2V3z" fill="#fff"/></svg></button>
+  <div class="tip" style="left:10px">BACK</div><div class="tip" style="left:72px">LAST</div><div class="tip" style="left:150px">RESET</div>
+  <button class="ib" id="bX" title="Exit" aria-label="Exit"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#f34" stroke-width="1.6" fill="none"/></svg></button>
+
+  <div id="deco"></div>
+  <div id="hud"></div>
+
+  <div id="sel">
+    <div class="ttl">CHOOSE ONE TO PLAY <span id="ttlMini">MINIGAME</span></div>
+    <div id="selRow">
+      <div class="chc" id="cPap"><div class="spr" id="papSpr"></div><div class="nm">PAPYRUS</div><div class="st" id="stP"></div></div>
+      <div class="chc" id="selCard"><div class="nm" id="selName">SANS</div><div class="st" id="stS"></div></div>
+      <div class="chc" id="cGas"><img class="spr" id="gasSpr" src="assets/gaster.png" alt="Gaster" draggable="false"><div class="nm">GASTER</div><div class="st" id="stG"></div></div>
+      <div class="chc" id="cFlo" style="display:none"><canvas class="spr" id="floSpr" width="260" height="270" style="image-rendering:pixelated;position:absolute;left:-1px;top:44px;width:260px;height:270px"></canvas><div class="nm">FLOWEY</div><div class="st" id="stF"></div></div>
+    </div>
+    <div id="status"></div>
+    <div id="hint">CLICK SANS</div>
+  </div>
+
+  <div id="floPick"></div><div id="floBigW" style="display:none;position:absolute;left:10px;top:130px"><canvas id="floBig" width="260" height="270" style="image-rendering:pixelated;width:338px;height:351px"></canvas></div>
+  <img id="sans" src="assets/sans-shrug.png?v=4" alt="Sans" draggable="false">
+  <div id="sansSp"></div>
+
+  <img id="gasBig" src="assets/gaster.png" alt="" draggable="false">
+  <canvas id="gasCv" style="display:none"></canvas>
+  <div id="boxes"><div class="info" id="bxInfo"></div><div id="boxRow"></div></div>
+  <div id="papBig"><div id="papSp"></div></div><div id="papShelf"><div class="lb">INGREDIENTS</div><div class="row"><div class="sl"></div><div class="sl"></div><div class="sl"></div></div></div><div id="papPot"></div><div id="papFx"></div>
+  <div id="wsBox"><div class="tag" id="wsTag"></div><div class="q" id="wsQ"></div><div class="hintw">PICK THE FRESH INGREDIENT (THE RIGHT WORD)</div><div id="wsCards"></div></div>
+  <div id="qa"><div class="tag" id="qTag"></div><div class="q" id="qText"></div><div id="opts"></div><div id="why"></div></div>
+  <div id="wheelBox"><canvas id="wheel" width="600" height="600"></canvas><div class="cap" id="wCap">CLICK TO SPIN</div><button id="wX" aria-label="Close"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#f34" stroke-width="1.6" fill="none"/></svg></button></div>
+  <div id="gamble"><div class="info" id="gInfo"></div><div class="row"><button class="big" id="gYes">YES</button><button class="big" id="gNo">NO</button></div></div>
+  <div id="result"></div>
+  <div id="summary"></div>
+  <button id="sX" aria-label="Back"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#f34" stroke-width="1.6" fill="none"/></svg></button>
+
+  <div id="dlg"><img id="dhead" src="assets/sans-head.png" alt="" draggable="false"><div id="pHead"></div><div id="fHead"></div><span class="who">SANS</span><span id="dtxt"></span><div id="dtrans"></div><span class="nxt">▼</span></div>
+  <div id="gust"></div>
+  <div id="blk"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), sans = $('sans');
+  const embed = /[?&]embed/.test(location.search);
+  function fit() { const k = Math.min(innerWidth / 1280, innerHeight / 720); stage.style.transform = 'translate(-50%,-50%) scale(' + k + ')'; }
+  addEventListener('resize', fit); fit();
+  const post = (t) => { try { parent.postMessage({ type: t }, '*'); } catch (e) {} };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  addEventListener('keydown', (e) => { if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && window.parent !== window) window.parent.postMessage({ type: 'slide-key', key: e.key }, '*'); });   // phím F = toàn màn hình (trang cha xử lý)
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ===== trạng thái: lưu theo phiên =====
+  let status = null;            // 'ok' | 'lost' | null
+  let candies = 0;
+  let gstatus = null, gcandy = 0, pstatus = null, pcandy = 0;   // Gaster: trạng thái + số kẹo riêng
+  try { status = sessionStorage.getItem('sans95.status') || null; candies = parseInt(sessionStorage.getItem('sans95.candy'), 10) || 0; gstatus = sessionStorage.getItem('gas95.status') || null; gcandy = parseInt(sessionStorage.getItem('gas95.candy'), 10) || 0; pstatus = sessionStorage.getItem('pap95.status') || null; pcandy = parseInt(sessionStorage.getItem('pap95.candy'), 10) || 0; } catch (e) {}
+  const save = () => { try { sessionStorage.setItem('sans95.status', status || ''); sessionStorage.setItem('sans95.candy', String(candies)); sessionStorage.setItem('gas95.status', gstatus || ''); sessionStorage.setItem('gas95.candy', String(gcandy)); sessionStorage.setItem('pap95.status', pstatus || ''); sessionStorage.setItem('pap95.candy', String(pcandy)); } catch (e) {} };
+  let token = 0;                // mỗi lần thoát / reset tăng lên để huỷ các chuỗi async đang chạy
+  const alive = (t) => t === token;
+  class Cancel extends Error {}
+  const chk = (t) => { if (!alive(t)) throw new Cancel(); };
+
+  // ===== ÂM THANH: nhạc chọn nhân vật (lặp) -> nhạc hard (Megalovania) + giọng Sans theo từng chữ =====
+  const SND = { on: true, vol: 100, mon: true, mvol: 100 };
+  function readSnd() {
+    try {
+      SND.on = localStorage.getItem('sndOn') !== '0'; const v = parseInt(localStorage.getItem('sndVol'), 10); SND.vol = (v >= 0 && v <= 100) ? v : 100;
+      SND.mon = localStorage.getItem('musOn') !== '0'; const m = parseInt(localStorage.getItem('musVol'), 10); SND.mvol = (m >= 0 && m <= 100) ? m : 100;
+    } catch (e) {}
+  }
+  readSnd();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, voiceG = null, selG = null, sfxG = null, nuhBuf = null, okBuf = null, wheelBuf = null, rockBuf = null, prizeBuf = null, talkBuf = null, selBuf = null, selSrc = null, gasTalkBuf = null, gasVanBuf = null, gasMusBuf = null, gasSrc = null, papTalkBuf = null, papNyehBuf = null, papMusBuf = null, papSrc = null, papG = null, gasG = null, floMusBuf = null, floSrc = null, floG = null, musicWant = null, megaEl = null;
+  const gv = () => (SND.on ? SND.vol / 100 : 0);
+  const gm = () => (SND.on && SND.mon ? SND.vol / 100 * SND.mvol / 100 : 0);
+  function applyVol() {
+    if (voiceG) voiceG.gain.value = gv() * 0.9;
+    if (sfxG) sfxG.gain.value = gv();
+    if (selG) selG.gain.value = musicWant === 'select' ? gm() * 0.4 : 0;
+    if (gasG) gasG.gain.value = musicWant === 'gas' ? gm() * 0.55 : 0;
+    if (floG) floG.gain.value = musicWant === 'flo' ? gm() * 0.5 : 0;
+    if (papG) papG.gain.value = musicWant === 'pap' ? gm() * 0.5 : 0;
+    if (megaEl) megaEl.volume = Math.max(0, Math.min(1, gm() * 0.4));
+  }
+  function loadBuf(url) { return fetch(url).then((r) => r.arrayBuffer()).then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))); }
+  function initAudio() {
+    if (ctx || !AC) return;
+    try {
+      ctx = new AC(); voiceG = ctx.createGain(); voiceG.connect(ctx.destination); sfxG = ctx.createGain(); sfxG.connect(ctx.destination); selG = ctx.createGain(); selG.connect(ctx.destination); gasG = ctx.createGain(); gasG.connect(ctx.destination); papG = ctx.createGain(); papG.connect(ctx.destination); floG = ctx.createGain(); floG.connect(ctx.destination); applyVol();
+      loadBuf('assets/sfx-nuhuh.mp3').then((b) => { nuhBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-correct.mp3').then((b) => { okBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-prize.mp3').then((b) => { prizeBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-rock.mp3').then((b) => { rockBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-wheel.mp3?v=2').then((b) => { wheelBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-sans-talk.mp3').then((b) => { talkBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-flowey-talk.mp3').then((b) => { floTalkBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-gaster-talk.mp3?v=2').then((b) => { gasTalkBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-gaster-vanish.mp3?v=2').then((b) => { gasVanBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-pap-talk.mp3?v=2').then((b) => { papTalkBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-pap-nyeh.mp3?v=2').then((b) => { papNyehBuf = b; }).catch(() => {});
+      // giải mã nhạc nối đuôi (mỗi file cách nhau 300ms) để lần bấm đầu tiên không bị đứng hình vì giải mã cả loạt cùng lúc
+      [['assets/music-sans-select.mp3', (b) => { selBuf = b; }], ['assets/music-papyrus.mp3?v=2', (b) => { papMusBuf = b; }], ['assets/music-gaster.mp3?v=2', (b) => { gasMusBuf = b; }], ['assets/music-flowey.mp3?v=1', (b) => { floMusBuf = b; }]]
+        .reduce((pr, [u, set]) => pr.then(() => loadBuf(u).then((b) => { set(b); syncMusic(); }).catch(() => {}).then(() => new Promise((r) => setTimeout(r, 300)))), new Promise((r) => setTimeout(r, 400)));
+    } catch (e) { ctx = null; }
+  }
+  function unlock() { initAudio(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {} syncMusic(); }
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, unlock, true));
+  let musicNow = null;              // chỉ đổi nhạc khi trạng thái thật sự đổi (trước đây mỗi lần click lại phát lại từ đầu)
+  function syncMusic() {
+    if (!ctx) return;
+    if (musicWant !== 'gas' && gasSrc) { try { gasSrc.stop(); } catch (e) {} gasSrc = null; }
+    if (musicWant !== 'flo' && floSrc) { try { floSrc.stop(); } catch (e) {} floSrc = null; }
+    if (musicWant !== 'pap' && papSrc) { try { papSrc.stop(); } catch (e) {} papSrc = null; }
+    if (musicWant === 'flo') {
+      if (selSrc) { try { selSrc.stop(); } catch (e) {} selSrc = null; }
+      if (megaEl) { try { megaEl.pause(); } catch (e) {} }
+      if (floMusBuf && !floSrc) { floSrc = ctx.createBufferSource(); floSrc.buffer = floMusBuf; floSrc.loop = true; floSrc.connect(floG); floSrc.start(0); }
+      musicNow = 'flo';
+    } else if (musicWant === 'pap') {
+      if (selSrc) { try { selSrc.stop(); } catch (e) {} selSrc = null; }
+      if (megaEl) { try { megaEl.pause(); } catch (e) {} }
+      if (papMusBuf && !papSrc) { papSrc = ctx.createBufferSource(); papSrc.buffer = papMusBuf; papSrc.loop = true; papSrc.connect(papG); papSrc.start(0); }
+      musicNow = 'pap';
+    } else if (musicWant === 'gas') {
+      if (selSrc) { try { selSrc.stop(); } catch (e) {} selSrc = null; }
+      if (megaEl) { try { megaEl.pause(); } catch (e) {} }
+      if (gasMusBuf && !gasSrc) { gasSrc = ctx.createBufferSource(); gasSrc.buffer = gasMusBuf; gasSrc.loop = true; gasSrc.connect(gasG); gasSrc.start(0); }
+      musicNow = 'gas';
+    } else if (musicWant === 'select') {
+      if (musicNow !== 'select' && megaEl) { try { megaEl.pause(); megaEl.currentTime = 0; } catch (e) {} }
+      if (selBuf && !selSrc) { selSrc = ctx.createBufferSource(); selSrc.buffer = selBuf; selSrc.loop = true; selSrc.connect(selG); selSrc.start(0); musicNow = 'select'; }
+    } else if (musicWant === 'hard') {
+      if (selSrc) { try { selSrc.stop(); } catch (e) {} selSrc = null; }
+      if (megaEl && (musicNow !== 'hard' || megaEl.paused)) { if (musicNow !== 'hard') megaEl.currentTime = 0; megaEl.play().catch(() => {}); musicNow = 'hard'; }
+    } else if (musicNow !== null) {
+      if (selSrc) { try { selSrc.stop(); } catch (e) {} selSrc = null; }
+      if (megaEl) { try { megaEl.pause(); } catch (e) {} }
+      musicNow = null;
+    }
+    applyVol();
+  }
+  function setMusic(which) { musicWant = which; syncMusic(); }
+  function prefetchHard() { if (!megaEl) { megaEl = new Audio('assets/music-megalovania.mp3'); megaEl.loop = true; megaEl.preload = 'auto'; applyVol(); try { megaEl.load(); } catch (e) {} } }
+  addEventListener('storage', () => { readSnd(); applyVol(); });
+  function sfx(buf) { if (!ctx || !buf || gv() === 0) return null; try { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxG); s.start(); return s; } catch (e) { return null; } }
+  let wheelSnd = null;
+  function wheelStop() { if (wheelSnd) { try { wheelSnd.stop(); } catch (e) {} wheelSnd = null; } }
+  // giọng Sans: mỗi chữ cái / chữ số phát 1 tiếng "bla" ngắn (cùng chữ -> cùng âm), dấu cách và dấu câu thì im
+  let vSrc = null;
+  function voiceStop() { if (vSrc) { try { vSrc.stop(); } catch (e) {} vSrc = null; } }
+  let speaker = 'sans'; let floTalkBuf = null;
+  function setSpeaker(w) {
+    speaker = w; const h = $('dhead');
+    h.classList.toggle('gas', w === 'gas'); h.classList.toggle('pap', w === 'pap'); $('pHead').style.display = w === 'pap' ? 'block' : 'none'; h.src = w === 'gas' ? 'assets/gaster.png' : w === 'pap' ? 'assets/papyrus-head.png' : 'assets/sans-head.png';
+    dlg.querySelector('.who').textContent = w === 'gas' ? 'GASTER' : w === 'pap' ? 'PAPYRUS' : 'SANS';
+  }
+  function gasBlip() {         // giọng Gaster: trầm, méo, ngẫu nhiên
+    const B = gasTalkBuf || talkBuf;
+    if (!ctx || !B || gv() === 0) return;
+    voiceStop(); const rate = gasTalkBuf ? 0.93 + Math.random() * 0.14 : 0.42 + Math.random() * 0.28, dur = 0.08 + Math.random() * 0.05, off = Math.random() * Math.max(0.1, B.duration - 0.3);
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = B; src.playbackRate.value = rate;
+    const t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.006); g.gain.setValueAtTime(1, t0 + dur - 0.012); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    src.connect(g); g.connect(voiceG); src.start(t0, off, dur + 0.02); vSrc = src;
+  }
+  // biểu cảm Papyrus (mỗi hàng 2 khung: hàm đóng / hàm hạ xuống) - ảnh by Pongy
+  const PFACE = ['normal', 'happy', 'think', 'sad', 'wow', 'smug', 'angry', 'cry', 'deadpan', 'sweat', 'cool'];
+  let pfRow = 0, pfFrame = 0, pfTimer = 0;
+  function pfDraw() { $('pHead').style.backgroundPosition = (pfFrame ? '-72px ' : '0 ') + (-pfRow * 91.636) + 'px'; }
+  function setFace(n) { const r = PFACE.indexOf(n); pfRow = r < 0 ? 0 : r; pfFrame = 0; pfDraw(); }
+  function pfFlap() { pfFrame = pfFrame ? 0 : 1; pfDraw(); clearTimeout(pfTimer); pfTimer = setTimeout(() => { pfFrame = 0; pfDraw(); }, 170); }   // mỗi chữ: hàm nhấp nhô; im thì hàm đóng lại
+  function papBlip() {         // giọng Papyrus: cắt ngắn từ file giọng thật, mỗi chữ một tiếng
+    pfFlap();
+    if (!ctx || !papTalkBuf || gv() === 0) return;
+    voiceStop(); const B = papTalkBuf, rate = 0.97 + Math.random() * 0.12, dur = 0.09 + Math.random() * 0.06, off = Math.random() * Math.max(0.1, B.duration - 0.3);
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = B; src.playbackRate.value = rate;
+    const t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.006); g.gain.setValueAtTime(1, t0 + dur - 0.012); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    src.connect(g); g.connect(voiceG); src.start(t0, off, dur + 0.02); vSrc = src;
+  }
+  function voiceChar(ch) {
+    if (speaker === 'pap') { if (/[a-z0-9]/i.test(ch)) papBlip(); return; }
+    if (speaker === 'flo') { if (/[a-z0-9]/i.test(ch)) floBlip(); return; }
+    if (speaker === 'gas') { if (!/\s/.test(ch)) gasBlip(); return; }
+    if (!ctx || !talkBuf || gv() === 0 || !/[a-z0-9]/i.test(ch)) return;
+    voiceStop(); window.__voices = (window.__voices || 0) + 1;
+    const c = ch.toLowerCase().charCodeAt(0), vowel = 'aeiou'.indexOf(ch.toLowerCase()) >= 0;
+    const off = 0.04 + ((c * 7) % 19) / 19 * 0.7, dur = vowel ? 0.085 : 0.055, rate = 0.94 + ((c * 5) % 11) / 11 * 0.14;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = talkBuf; src.playbackRate.value = rate;
+    const t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.006); g.gain.setValueAtTime(1, t0 + dur - 0.012); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    src.connect(g); g.connect(voiceG); src.start(t0, off, dur + 0.02); vSrc = src;
+  }
+
+  // ===== hiển thị Sans =====
+  const SANS_POS = {
+    sel: { left: 505, top: 170, h: 262 },
+    q: { left: 60, top: 120, h: 340 },
+    small: { left: 60, top: 150, h: 300 }
+  };
+  // sheet: ảnh ghép khung hình (cột x hàng), n khung, fps
+  const SHEETS = {
+    shake: { src: 'assets/sans-shake.png?v=4', fw: 199, fh: 268, cols: 6, n: 12, fps: 10 },
+    sleep: { src: 'assets/sans-sleep.png?v=4', fw: 175, fh: 248, cols: 9, n: 71, fps: 10 }
+  };
+  const sp = $('sansSp'); let spTimer = 0;
+  function playSheet(name, h, left, top) {
+    const d = SHEETS[name], k = h / d.fh, w = d.fw * k, rows = Math.ceil(d.n / d.cols);
+    sp.style.cssText = 'display:block;width:' + w + 'px;height:' + h + 'px;left:' + left + 'px;top:' + top + 'px;background-image:url(' + d.src + ');background-size:' + (d.cols * w) + 'px ' + (rows * h) + 'px';
+    let f = 0; clearInterval(spTimer);
+    const draw = () => { sp.style.backgroundPosition = '-' + ((f % d.cols) * w) + 'px -' + (Math.floor(f / d.cols) * h) + 'px'; f = (f + 1) % d.n; };
+    draw(); spTimer = setInterval(draw, 1000 / d.fps);
+    return w;
+  }
+  const selCx = () => { const c = $('selCard'); return c && c.offsetWidth ? c.offsetLeft + c.offsetWidth / 2 : 640; };   // tâm thẻ Sans thật (đổi khi Flowey hiện thêm thẻ thứ 4)
+  function placeSans(pos, model) {
+    const p = SANS_POS[pos];
+    if (model === 'shrug') {
+      clearInterval(spTimer); sp.style.display = 'none';
+      const ratio = 474 / 488; sans.style.height = p.h + 'px'; sans.style.top = p.top + 'px';
+      sans.style.left = (pos === 'sel' ? selCx() - p.h * ratio / 2 : p.left + (300 - p.h * ratio) / 2 + 10) + 'px'; sans.style.display = 'block';
+      return;
+    }
+    sans.style.display = 'none';
+    const name = model === 'sleep' ? 'sleep' : 'shake', d = SHEETS[name], w = d.fw * p.h / d.fh;
+    playSheet(name, p.h, pos === 'sel' ? selCx() - w / 2 : p.left + (300 - w) / 2 + 10, p.top);
+  }
+  let curPos = 'sel', curModel = 'normal';
+  function show(pos, model) { curPos = pos; curModel = model || 'normal'; placeSans(pos, model || 'normal'); }
+
+  // ===== khung thoại (gõ chữ, bấm để tiếp) =====
+  const dlg = $('dlg'), dtxt = $('dtxt');
+  let typing = null;
+  // Cụm chữ quan trọng: [[b:chữ]] xanh (Sans), [[r:chữ]] đỏ (Sans), [[p:chữ]] cam (Papyrus). Gaster không dùng.
+  function hlParse(src) {
+    const rg = [], re = /\[\[([brp]):(.*?)\]\]/g; let plain = '', last = 0, m;
+    while ((m = re.exec(src))) { plain += src.slice(last, m.index); rg.push([plain.length, plain.length + m[2].length, m[1]]); plain += m[2]; last = re.lastIndex; }
+    plain += src.slice(last); return { plain, rg };
+  }
+  const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function hlHtml(plain, rg, n) {                    // n = số ký tự đã gõ
+    let out = '', pos = 0;
+    for (const [a, b, c] of rg) { if (a >= n) break; out += esc(plain.slice(pos, a)) + '<span class="hl ' + c + '">' + esc(plain.slice(a, Math.min(b, n))) + '</span>'; pos = Math.min(b, n); if (pos < b) return out; }
+    return out + esc(plain.slice(pos, n));
+  }
+  function say(src, t, trans) {
+    const { plain: text, rg } = hlParse(src);
+    return new Promise((res, rej) => {
+      const tr = $('dtrans'); tr.style.opacity = '0'; tr.textContent = trans ? '(' + trans + ')' : '';
+      const showTr = () => { if (trans) tr.style.opacity = '1'; };
+      dlg.style.display = 'block'; dtxt.textContent = ''; dlg.querySelector('.nxt').style.visibility = 'hidden';
+      let i = 0, done = false, timer = 0;
+      const fin = () => { done = true; clearTimeout(timer); voiceStop(); dtxt.innerHTML = hlHtml(text, rg, text.length); dlg.querySelector('.nxt').style.visibility = 'visible'; showTr(); };
+      const delayFor = (ch) => (ch === ',' ? 230 : /[.?!]/.test(ch) ? 330 : ch === ' ' ? 55 : 46);
+      const step = () => {
+        if (!alive(t)) { voiceStop(); rej(new Cancel()); return; }
+        const ch = text[i++]; dtxt.innerHTML = hlHtml(text, rg, i); voiceChar(ch);
+        if (i >= text.length) { done = true; dlg.querySelector('.nxt').style.visibility = 'visible'; showTr(); return; }
+        timer = setTimeout(step, delayFor(ch));
+      };
+      typing = () => {
+        if (!alive(t)) { clearTimeout(timer); voiceStop(); rej(new Cancel()); return; }
+        if (!done) { fin(); return; }
+        typing = null; res();
+      };
+      step();
+    });
+  }
+  // nói xong thì tự đóng sau một nhịp (không cần bấm): dùng cho câu ngắn giữa chừng
+  
+  dlg.addEventListener('click', () => { if (typing) typing(); });
+  function hideDlg() { dlg.style.display = 'none'; typing = null; voiceStop(); try { clearTimeout(pfTimer); pfFrame = 0; pfDraw(); } catch (e) {} $('dtrans').style.opacity = '0'; }
+
+  // ===== màn đen chuyển cảnh =====
+  const blk = $('blk');
+  async function fadeOut(ms) { blk.style.transition = 'opacity ' + (ms || 450) + 'ms'; blk.style.opacity = '1'; await sleep(ms || 450); }
+  async function fadeIn(ms) { blk.style.transition = 'opacity ' + (ms || 450) + 'ms'; blk.style.opacity = '0'; await sleep(ms || 450); }
+
+  // ===== dữ liệu câu hỏi (lấy từ nội dung 10 slide) =====
+  // opts[0] luôn là đáp án đúng; why = lý do tại sao SAI
+  const EASY = [
+    { t: 'move', q: 'How did people often move around 40 years ago?', o: [
+      ['They often walked or rode bicycles.'],
+      ['They often drove cars to work.', 'Slide 4: there were FEWER cars and motorbikes. People mostly walked or cycled.'],
+      ['They often flew in small planes.', 'Nothing in the slides says that. Slide 4: people walked or rode bicycles.'],
+      ['They often took the underground train.', 'Slide 4 mentions walking and cycling on quiet streets, not underground trains.'] ] },
+    { t: 'cook', q: 'How did people cook at home in the past?', o: [
+      ['On wood, straw or charcoal stoves.'],
+      ['On modern electric cookers.', 'Slide 5: there were NO modern machines at home.'],
+      ['In microwave ovens.', 'Slide 5: there were no modern machines. People used simple tools.'],
+      ['On gas stoves only.', 'Slide 5 says wood, straw or charcoal stoves.'] ] },
+    { t: 'water', q: 'Where did families get water in the past?', o: [
+      ['From village wells or public taps.'],
+      ['From water bottles at the shop.', 'Slide 6: families got water from village wells or public taps.'],
+      ['From pipes in every bathroom.', 'Slide 6 says wells or PUBLIC taps, not private pipes.'],
+      ['From a river by boat.', 'Slide 6 does not mention rivers. It says village wells or public taps.'] ] },
+    { t: 'lamp', q: 'Why did people often use oil lamps?', o: [
+      ['Because of power cuts.'],
+      ['Because lamps were cheaper than TV.', 'Slide 6: the reason was limited electricity and power cuts.'],
+      ['Because they loved the smell of oil.', 'Slide 6: the reason was power cuts, not a love of the smell.'],
+      ['Because the sun never rose.', 'Not in the slides. Slide 6: power cuts.'] ] },
+    { t: 'play', q: 'What did children play in their free time?', o: [
+      ['Hide-and-seek and tug-of-war.'],
+      ['Video games and online games.', 'Slide 7: games were outdoor games like hide-and-seek and tug-of-war.'],
+      ['Chess and card games indoors.', 'Slide 7 says OUTDOOR games: hide-and-seek and tug-of-war.'],
+      ['Football with a smartphone.', 'Slide 7: hide-and-seek and tug-of-war, with no smartphones.'] ] },
+    { t: 'evening', q: 'What did people do together in the evening?', o: [
+      ['They listened to the radio and watched TV.'],
+      ['They surfed the internet.', 'Slide 8: fast internet belongs to the PRESENT (2020s).'],
+      ['They went to the cinema every night.', 'Slide 7: in the evening they listened to the radio and watched TV together.'],
+      ['They played games on tablets.', 'Slide 8: tablets and fast internet belong to the present, not the 1980s.'] ] },
+    { t: "streets", q: "What were the streets like 40 years ago?", o: [["Quiet, with fewer cars and motorbikes."], ["Crowded, with traffic jams all day.", "Slide 4: there were FEWER cars and motorbikes, so the streets were quieter."], ["Full of electric scooters.", "Slide 4 says fewer cars and motorbikes. Scooters are not mentioned."], ["Busy and noisy all night.", "Slide 4: the streets were QUIETER."]] },
+    { t: "tools", q: "What did people use at home because there were no modern machines?", o: [["Simple tools."], ["Robots and computers.", "Slide 5: there were NO modern machines at home."], ["Electric dishwashers.", "Slide 5: no modern machines. People used simple tools."], ["Smart speakers.", "Those are modern machines. Slide 5: simple tools."]] },
+    { t: "life", q: "What was life like in the past?", o: [["Slower, close to nature and family."], ["Faster and full of technology.", "Slide 3: life was SLOWER. A faster pace belongs to the present (Slide 8)."], ["Far away from nature and family.", "Slide 3: people lived CLOSE to nature and family."], ["Busy with fast internet.", "Slide 8: fast internet belongs to the present (2020s)."]] },
+    { t: "neighbours", q: "What were neighbours like in the past?", o: [["Close, and they helped each other."], ["They rarely talked to each other.", "Slide 3: neighbours were CLOSE and helped each other."], ["They only talked online.", "Slide 8: people talked face to face in the past."], ["They lived far apart and never met.", "Slide 3: neighbours were close."]] },
+    { t: "pace", q: "Which is true about the 1980s?", o: [["People talked face to face and life had a slower pace."], ["Life had a faster pace than today.", "Slide 8: the 1980s had a SLOWER pace. The faster pace is the present."], ["People enjoyed fast internet.", "Slide 8: fast internet belongs to the present (2020s)."], ["Technology was modern and complex.", "Slide 8: the past had SIMPLE technology."]] },
+    { t: "memory", q: "Why is it useful to know about difficult times in the past?", o: [["It helps us enjoy life today."], ["It makes us want to go back.", "Slide 9: it helps us ENJOY life today."], ["It helps us forget the past.", "Slide 9 is about KEEPING our memories, not forgetting."], ["It is only useful for exams.", "Slide 9: knowing about difficult times helps us enjoy life today."]] },
+    { t: "tradition", q: "What should we keep alive for the next generations?", o: [["Our community spirit."], ["Only modern machines.", "Slide 9: keep our COMMUNITY SPIRIT alive."], ["Only old photographs.", "Slide 9 says community spirit, not just photographs."], ["Fast internet.", "Slide 9: community spirit. Fast internet is part of the present."]] }
+  ];
+  const HARD = [
+    { t: 'tools', q: 'Which sentence matches Slide 5 (Daily Life at Home) most exactly?', o: [
+      ['There were no modern machines, so people used simple tools at home.'],
+      ['There were few modern machines, so people used simple tools at home.', '"few" is not "no". The slide says there were NO modern machines.'],
+      ['There were no modern machines, so people used complex tools at home.', 'The slide says SIMPLE tools, not complex ones.'],
+      ['There are no modern machines, so people use simple tools at home.', 'Present tense. The slide talks about the PAST, so it must be "were" and "used".'],
+      ['There were no modern machines, but people used simple tools at home.', '"but" shows contrast. The slide shows a result, so it needs "so".'],
+      ['There were no modern machines, so people used simple tools in the village.', 'The slide says at HOME, not in the village.'],
+      ['There were no modern machines, so people had used simple tools at home.', 'Past perfect ("had used") is a different tense. The slide uses simple past: "used".'],
+      ['There were no modern machines, because people used simple tools at home.', '"because" reverses the cause and the result. The lack of machines is the reason.'] ] },
+    { t: 'lamp', q: 'Which sentence matches Slide 6 (Limited Electricity) most exactly?', o: [
+      ['People often used oil lamps because of power cuts.'],
+      ['People sometimes used oil lamps because of power cuts.', '"sometimes" is not "often". The slide says OFTEN.'],
+      ['People often used oil lamps despite power cuts.', '"despite" means the opposite. Power cuts were the REASON.'],
+      ['People often use oil lamps because of power cuts.', 'Present tense. The slide is about the past: "used".'],
+      ['People often used electric lamps because of power cuts.', 'Oil lamps, not electric lamps. Electric lamps need electricity!'],
+      ['People often used oil lamps because of water cuts.', 'The slide says POWER cuts, not water cuts.'],
+      ['People always used oil lamps because of power cuts.', '"always" is too strong. The slide says OFTEN.'],
+      ['People never used oil lamps because of power cuts.', '"never" is the opposite of the slide.'] ] },
+    { t: 'evening', q: 'Which sentence matches Slide 7 (Evenings Together) most exactly?', o: [
+      ['In the evening, people listened to the radio and watched TV together.'],
+      ['In the morning, people listened to the radio and watched TV together.', 'The slide says in the EVENING, not the morning.'],
+      ['In the evening, people listened to the radio and watched films together.', 'They watched TV, not films.'],
+      ['In the evening, people listened to music and watched TV together.', 'They listened to the RADIO, not just music.'],
+      ['In the evening, people listened to the radio and watched TV alone.', 'The slide says TOGETHER, not alone.'],
+      ['In the evening, people listen to the radio and watch TV together.', 'Present tense. The slide is about the past.'],
+      ['In the evening, people listened to the radio or watched TV together.', '"or" is not "and". They did both.'],
+      ['In the evening, children listened to the radio and watched TV together.', 'The slide says PEOPLE, not only children.'] ] },
+    { t: "cook", q: "Which sentence matches Slide 5 (Daily Life at Home) most exactly?", o: [["People cooked on wood, straw or charcoal stoves."], ["People cooked on wood, straw or gas stoves.", "The slide says CHARCOAL, not gas."], ["People cook on wood, straw or charcoal stoves.", "Present tense. The slide is about the past: \"cooked\"."], ["People cooked on wood, straw or charcoal ovens.", "The slide says STOVES, not ovens."], ["People cooked on wood, rice or charcoal stoves.", "The slide says STRAW, not rice."], ["People never cooked on wood, straw or charcoal stoves.", "\"never\" is the opposite of the slide."], ["People cooked on wood, straw or charcoal stoves only in winter.", "The slide does not say \"only in winter\"."], ["People cooked on coal, straw or charcoal stoves.", "The slide says WOOD, not coal."]] },
+    { t: "water", q: "Which sentence matches Slide 6 (Water and Electricity) most exactly?", o: [["Families got water from village wells or public taps."], ["Families got water from village wells or private taps.", "The slide says PUBLIC taps, not private ones."], ["Families get water from village wells or public taps.", "Present tense. The slide is about the past: \"got\"."], ["Families got water from village rivers or public taps.", "The slide says WELLS, not rivers."], ["Families got water from city wells or public taps.", "The slide says VILLAGE wells."], ["Families sold water from village wells or public taps.", "They GOT water. Nobody sold it in the slide."], ["Families got milk from village wells or public taps.", "They got WATER, not milk."], ["Families got water from village wells but not public taps.", "The slide says wells OR public taps, so both were used."]] },
+    { t: "play", q: "Which sentence matches Slide 7 (How People Spent Free Time) most exactly?", o: [["Children played games like hide-and-seek and tug-of-war."], ["Children play games like hide-and-seek and tug-of-war.", "Present tense. The slide is about the past: \"played\"."], ["Children played games like hide-and-seek and hopscotch.", "The slide says TUG-OF-WAR, not hopscotch."], ["Adults played games like hide-and-seek and tug-of-war.", "The slide says CHILDREN played these games."], ["Children watched games like hide-and-seek and tug-of-war.", "They PLAYED the games. They did not just watch."], ["Children played games like tag and tug-of-war.", "The slide says HIDE-AND-SEEK, not tag."], ["Children played games like hide-and-seek and tug-of-war at night.", "The slide does not mention night."], ["Children played games like seek-and-hide and tug-of-war.", "The game is HIDE-AND-SEEK."]] },
+    { t: "move", q: "Which sentence matches Slide 4 (How People Moved Around) most exactly?", o: [["People often walked or rode bicycles."], ["People often walked or rode motorbikes.", "The slide says BICYCLES. Slide 4 says there were fewer motorbikes."], ["People sometimes walked or rode bicycles.", "\"sometimes\" is not \"often\". The slide says OFTEN."], ["People often walk or ride bicycles.", "Present tense. The slide is about the past."], ["Children often walked or rode bicycles.", "The slide says PEOPLE, not only children."], ["People never walked or rode bicycles.", "\"never\" is the opposite of the slide."], ["People often walked or rode horses.", "The slide says BICYCLES, not horses."], ["People often walked or rode bicycles to school.", "The slide does not say where they went."]] },
+    { t: "pace", q: "Which sentence matches Slide 8 (Key Changes Over 40 Years) most exactly?", o: [["In the 1980s, people had simple technology and talked face to face."], ["In the 1980s, people had modern technology and talked face to face.", "The slide says SIMPLE technology."], ["In the 1980s, people had simple technology and talked online.", "The slide says FACE TO FACE."], ["In the 2020s, people had simple technology and talked face to face.", "That describes the PAST (1980s), not the 2020s."], ["In the 1980s, people have simple technology and talk face to face.", "Present tense. The slide is about the past."], ["In the 1980s, people had fast internet and talked face to face.", "Fast internet belongs to the present (2020s)."], ["In the 1980s, people had simple technology and talked on the phone.", "The slide says FACE TO FACE."], ["In the 1990s, people had simple technology and talked face to face.", "The slide says the 1980s."]] },
+    { t: "memory", q: "Which sentence matches Slide 9 (Keeping Our Memories) most exactly?", o: [["Knowing about difficult times helps us enjoy life today."], ["Knowing about difficult times helps us enjoy life tomorrow.", "The slide says TODAY."], ["Knowing about easy times helps us enjoy life today.", "The slide says DIFFICULT times."], ["Knowing about difficult times helps us forget life today.", "The slide says ENJOY, not forget."], ["Knowing about difficult times stops us enjoying life today.", "The slide says it HELPS us."], ["Knowing about difficult times helps them enjoy life today.", "The slide says US, not them."], ["Knowing about difficult times helps us enjoy work today.", "The slide says enjoy LIFE."], ["Knowing about difficult time helps us enjoy life today.", "\"times\" is plural in the slide."]] }
+  ];
+  const pick = (arr) => arr[rnd(arr.length)];
+  // chọn câu theo CHỦ ĐỀ chưa dùng (chung cho Sans / Gaster / Papyrus trong cả phiên) -> không trùng câu giữa các nhân vật; hết chủ đề thì xoay vòng
+  const USED = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('qzUsed') || '[]')); } catch (e) { return new Set(); } })();
+  const saveUsed = () => { try { sessionStorage.setItem('qzUsed', JSON.stringify([...USED])); } catch (e) {} };
+  function pickT(arr, avoid) {
+    avoid = (avoid || []).concat(arr === HARD ? [] : [hardNext()]);          // chủ đề của câu "extreme hard" dành riêng cho Sans -> nhân vật khác không bốc trúng
+    let c = arr.filter((x) => !USED.has(x.t) && !avoid.includes(x.t));
+    if (!c.length) { arr.forEach((x) => USED.delete(x.t)); c = arr.filter((x) => !avoid.includes(x.t)); }
+    const q = c[rnd(c.length)]; USED.add(q.t); saveUsed(); return q;
+  }
+  // câu extreme hard của Sans được chốt sẵn cho cả phiên (lưu lại); Sans lấy xong thì chốt câu kế tiếp
+  function hardNext() {
+    let t = null; try { t = sessionStorage.getItem('qzHard'); } catch (e) {}
+    if (!t || !HARD.some((x) => x.t === t) || USED.has(t)) { const c = HARD.filter((x) => !USED.has(x.t)); t = (c.length ? c : HARD)[rnd((c.length ? c : HARD).length)].t; try { sessionStorage.setItem('qzHard', t); } catch (e) {} }
+    return t;
+  }
+  function pickHard() { const t = hardNext(); const q = HARD.find((x) => x.t === t); USED.add(t); saveUsed(); try { sessionStorage.removeItem('qzHard'); } catch (e) {} return q; }
+  const LET = 'ABCDEFGH';
+
+  // ===== kẹo (sprite nhỏ) =====
+  const CANDY = ['..RRR..', '.RWRWR.', 'RRWRWRR', '.RRRRR.', '..RRR..'];
+  function candyCv(px) { const c = document.createElement('canvas'); c.width = 7 * px; c.height = 5 * px; const g = c.getContext('2d'); CANDY.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { g.fillStyle = ch === 'R' ? '#ff3b6b' : '#fff'; g.fillRect(x * px, y * px, px, px); } })); g.fillStyle = '#ff3b6b'; g.fillRect(0, 1 * px, px, px); g.fillRect(6 * px, 1 * px, px, px); g.fillRect(0, 3 * px, px, px); g.fillRect(6 * px, 3 * px, px, px); return c; }
+  function hud(on) { const h = $('hud'); h.style.display = on ? 'block' : 'none'; if (!on) return; h.innerHTML = ''; h.appendChild(candyCv(4)); const s = document.createElement('span'); s.innerHTML = 'CANDY <b>' + candies + '</b>'; h.appendChild(s); }
+
+  // ===== điều khiển màn =====
+  const panels = ['sel', 'qa', 'wheelBox', 'gamble', 'result', 'boxes', 'summary', 'wsBox'];
+  function showPanel(id) { panels.forEach((p) => { $(p).style.display = (p === id) ? ((p === 'qa' || p === 'wsBox') ? 'flex' : 'block') : 'none'; }); }
+  function setX(on) { $('bX').style.display = on ? 'flex' : 'none'; }
+
+  async function gotoSelect(opts) {
+    token++; typing = null; voiceStop(); hideDlg(); setX(false); hud(false); $('gust').style.opacity = 0; cancelAnimationFrame(wheelRaf); wheelStop(); setMusic(null);                    // màn chọn nhân vật: im lặng, chỉ có nhạc sau khi bấm vào Sans
+    gasIdleStop(); $('sX').style.display = 'none'; papCleanup();
+    candies = 0; gcandy = 0; pcandy = 0; save();                           // thoát ra phần chọn nhân vật: tổng kẹo của lượt chơi về 0 (trạng thái COMPLETED/LOST vẫn giữ)
+    stage.classList.remove('dark', 'gas', 'flo'); $('gasCv').style.display = 'none'; $('gasBig').style.opacity = '1';
+    showPanel('sel'); show('sel', 'sleep'); $('floBigW').style.display = 'none'; $('floPick').style.display = 'none'; $('fHead').style.display = 'none'; $('dhead').style.visibility = ''; floRefresh();
+    setSpeaker('sans'); $('gasBig').style.display = 'none'; $('gasBig').classList.remove('van');
+    [['stS', status], ['stG', gstatus], ['stP', pstatus]].forEach(([id, v]) => { const st = $(id); if (v === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else if (v === 'lost') { st.className = 'st lost'; st.textContent = 'LOST'; st.style.display = 'block'; } else st.style.display = 'none'; });
+    $('hint').textContent = 'CLICK SANS, PAPYRUS OR GASTER'; $('hint').style.display = (status && gstatus && pstatus) ? 'none' : 'block';
+    $('selCard').style.cursor = sp.style.cursor = status ? 'default' : 'pointer';
+    $('cGas').style.cursor = gstatus ? 'default' : 'pointer'; $('cFlo').style.cursor = fstatus ? 'default' : 'pointer'; $('cPap').style.cursor = pstatus ? 'default' : 'pointer';
+    selStage = 0;
+    if (!(opts && opts.instant)) await fadeIn(500);
+  }
+  let selStage = 0;
+  async function onSansClick() {
+    if (selStage >= 2) return;
+    if (status === 'ok' || status === 'lost') return;           // đã COMPLETED hoặc LOST: không chơi lại được, chỉ nút reset mới mở lại
+    const t = token;
+    try {
+      if (selStage === 0) {
+        selStage = 1; $('hint').style.display = 'none';
+        unlock(); setMusic('select');                         // bấm vào Sans lần đầu thì nhạc mới bắt đầu
+        show('sel', 'normal');                                // Sans tỉnh giấc
+        await say('huh? do you want to [[r:challenge me]]?', t);
+        $('hint').textContent = 'CLICK SANS AGAIN'; $('hint').style.display = 'block'; hideDlg();
+        selStage = 1.5;
+      } else if (selStage === 1.5) {
+        selStage = 2; $('hint').style.display = 'none';
+        await say('alr, let\'s get into the question.', t);
+        hideDlg(); await runGame(t);
+      }
+    } catch (e) { if (!(e instanceof Cancel)) throw e; }
+  }
+  $('selCard').addEventListener('click', onSansClick);
+  [sans, sp].forEach((el) => el.addEventListener('click', () => { if ($('sel').style.display === 'block') onSansClick(); }));
+  $('sel').addEventListener('click', (e) => { if (e.target === $('sel')) onSansClick(); });
+
+  // ===== một câu hỏi =====
+  function ask(data, hard, t, tag) {
+    return new Promise((resolve) => {
+      $('qTag').textContent = tag || (hard ? 'EXTREME HARD  ·  QUESTION 2' : 'EASY  ·  QUESTION 1');
+      $('qText').textContent = data.q;
+      const box = $('opts'); box.innerHTML = ''; box.className = hard ? 'c2' : 'c1';
+      $('why').style.display = 'none';
+      const list = shuffle(data.o.map((o, i) => ({ t: o[0], why: o[1] || '', ok: i === 0 })));
+      window.__lastRight = list.findIndex((x) => x.ok);
+      list.forEach((o, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'opt';
+        b.innerHTML = '<b>' + LET[i] + '</b>'; b.appendChild(document.createTextNode(o.t));
+        b.addEventListener('click', () => {
+          if (!alive(t) || box.classList.contains('locked')) return;
+          box.classList.add('locked'); [...box.children].forEach((x) => x.classList.add('lock'));
+          b.classList.add(o.ok ? 'good' : 'bad'); sfx(o.ok ? okBuf : nuhBuf);
+          const good = list.findIndex((x) => x.ok); box.children[good].classList.add('good');
+          resolve({ ok: o.ok, why: o.why, picked: o.t, right: list[good].t });
+        });
+        box.appendChild(b);
+      });
+    });
+  }
+  function showWhy(r) {
+    [...$('opts').children].forEach((x) => { if (!x.classList.contains('good') && !x.classList.contains('bad')) x.style.display = 'none'; });
+    const w = $('why'); w.innerHTML = '<span class="h">WHY IT\'S WRONG</span>';
+    const p = document.createElement('div'); p.textContent = r.why; w.appendChild(p);
+    const g = document.createElement('span'); g.className = 'g'; g.textContent = 'Correct: ' + r.right; w.appendChild(g);
+    w.style.display = 'block';
+  }
+
+  // ===== vòng quay "gian lận" =====
+  const wc = $('wheel'), wx = wc.getContext('2d');
+  const COLS = ['#f7a93e', '#f7e83a', '#8de32c', '#2ff0cf', '#27b0ff', '#8a4bff', '#d84dff', '#ff6c8e'];
+  let layout = [], wAng = 0;
+  function makeLayout() {
+    const p = rnd(8); layout = []; for (let i = 0; i < 8; i++) layout.push(1 + rnd(3)); layout[p] = 10; return p;
+  }
+  function drawWheel() {
+    const W = 440, cx = 220, cy = 214, R = 190;
+    wx.setTransform(1, 0, 0, 1, 0, 0); wx.clearRect(0, 0, wc.width, wc.height); wx.setTransform(wc.width / 440, 0, 0, wc.width / 440, 0, 0);
+    // chân đế
+    wx.fillStyle = '#e0356f'; wx.fillRect(150, 392, 140, 36); wx.fillStyle = '#ff5c93'; wx.fillRect(150, 392, 140, 8);
+    wx.fillStyle = '#e0356f'; wx.fillRect(190, 360, 60, 36);
+    // vành vàng
+    wx.fillStyle = '#f0b93a'; wx.beginPath(); wx.arc(cx, cy, R + 16, 0, 7); wx.fill();
+    wx.fillStyle = '#ffdf74'; wx.beginPath(); wx.arc(cx, cy, R + 8, 0, 7); wx.fill();
+    wx.fillStyle = '#a8183c'; wx.beginPath(); wx.arc(cx, cy, R + 2, 0, 7); wx.fill();
+    // các ô
+    for (let k = 0; k < 8; k++) {
+      const a0 = (wAng + k * 45 - 90 - 22.5 + 22.5) * Math.PI / 180, a1 = a0 + Math.PI / 4;
+      wx.fillStyle = COLS[k]; wx.beginPath(); wx.moveTo(cx, cy); wx.arc(cx, cy, R - 2, a0, a1); wx.closePath(); wx.fill();
+      wx.save(); wx.translate(cx, cy); wx.rotate((a0 + a1) / 2); wx.textAlign = 'center'; wx.textBaseline = 'middle';
+      const big = layout[k] === 10;
+      wx.font = (big ? '26px' : '22px') + " 'Press Start 2P', monospace"; wx.fillStyle = '#fff'; wx.strokeStyle = '#3a1050'; wx.lineWidth = 5;
+      wx.strokeText(String(layout[k]), R * 0.66, 0); wx.fillText(String(layout[k]), R * 0.66, 0); wx.restore();
+    }
+    // đèn quanh vành
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + (wAng * Math.PI / 180) * 0; wx.fillStyle = (Math.floor(performance.now() / 300) + i) % 2 ? '#fff6b0' : '#ffd24a'; wx.beginPath(); wx.arc(cx + Math.cos(a) * (R + 9), cy + Math.sin(a) * (R + 9), 5, 0, 7); wx.fill(); }
+    // tâm sao
+    wx.fillStyle = '#f0b93a'; wx.beginPath(); wx.arc(cx, cy, 38, 0, 7); wx.fill(); wx.fillStyle = '#e0356f'; wx.beginPath(); wx.arc(cx, cy, 28, 0, 7); wx.fill();
+    wx.fillStyle = '#ffd24a'; wx.font = "28px 'Press Start 2P', monospace"; wx.textAlign = 'center'; wx.textBaseline = 'middle'; wx.fillText('★', cx, cy + 2);
+    // kim chỉ
+    wx.fillStyle = '#e0356f'; wx.fillRect(cx - 26, 4, 52, 26);
+    wx.fillStyle = '#1fa2ff'; wx.beginPath(); wx.moveTo(cx - 16, 12); wx.lineTo(cx + 16, 12); wx.lineTo(cx, 58); wx.closePath(); wx.fill();
+    wx.fillStyle = '#d6f0ff'; wx.beginPath(); wx.arc(cx, 20, 6, 0, 7); wx.fill();
+  }
+  let wheelRaf = 0;
+  function wheelLoop() { drawWheel(); wheelRaf = requestAnimationFrame(wheelLoop); }
+  const ease = (x) => 1 - Math.pow(1 - x, 3);
+  function animAng(from, to, ms, easing, t) {
+    return new Promise((res, rej) => { const s = performance.now(); (function f() { if (!alive(t)) { rej(new Cancel()); return; } const k = Math.min(1, (performance.now() - s) / ms); wAng = from + (to - from) * easing(k); if (k < 1) requestAnimationFrame(f); else res(); })(); });
+  }
+  async function wheelGame(t) {
+    const p = makeLayout();                                    // vị trí ô 10
+    setX(false); showPanel('wheelBox'); $('wX').style.display = 'none'; $('wCap').textContent = 'CLICK TO SPIN'; $('wCap').style.animation = ''; $('wCap').style.visibility = 'visible';
+    wAng = 0; cancelAnimationFrame(wheelRaf); wheelLoop();
+    await new Promise((res) => { const h = () => { wc.removeEventListener('click', h); $('wheelBox').removeEventListener('click', h); res(); }; $('wheelBox').addEventListener('click', h); });
+    chk(t); $('wCap').style.visibility = 'hidden';
+    // quay: kim dừng giữa ô "10". Ô k nằm ở góc (k*45) so với đỉnh khi wAng = 0 (tâm ô = k*45+22.5 - 22.5 ... xem drawWheel)
+    // tâm ô k (tính từ đỉnh theo chiều kim đồng hồ) = wAng + k*45 + 22.5 - 22.5 + 22.5 => kim ở đỉnh chỉ ô có tâm = 0 (mod 360)
+    // tìm wAng sao cho tâm ô p = 0 (mod 360)
+    let target = -(p * 45 + 22.5); while (target < wAng + 360 * 9) target += 360;     // >= 9 vòng
+    wheelSnd = sfx(wheelBuf);                                 // tiếng vòng quay: cả file 11.3s, bắt đầu cùng lúc với cú quay
+    const SPIN_MS = 8832, CUT = SPIN_MS;                      // đúng độ dài file nhạc vòng quay (8.83s): quay hết nhạc thì kim dừng ở ô 10
+    await new Promise((res, rej) => { const s0 = performance.now(); (function f() { if (!alive(t)) { rej(new Cancel()); return; } const el = performance.now() - s0, k = Math.min(1, el / SPIN_MS); wAng = (target - 1) * ease(k); if (el < CUT) requestAnimationFrame(f); else res(); })(); });
+    chk(t);
+    await sleep(300); chk(t);                                  // kim đứng yên ở ô 10 khoảng 0.3s rồi mới đổi hướng
+    sfx(rockBuf);
+    const d = 1 + rnd(2);                                      // kim đổi chiều: quay ngược 1-2 ô sang ô kẹo thường
+    await animAng(wAng, target - 1 - 45 * d, 700 + 250 * (d - 1), (x) => 1 - Math.pow(1 - x, 2), t);
+    const kLand = (p + d) % 8, got = layout[kLand];
+    await sleep(1000); chk(t);                                 // kim nằm yên ở ô thật 1s rồi mới phát tiếng trúng
+    sfx(prizeBuf);                                             // quay trúng đáp án thật: phát tiếng level-up
+    await sleep(500); chk(t);
+    $('wCap').textContent = 'YOU GOT ' + got + (got > 1 ? ' CANDIES' : ' CANDY') + '!'; $('wCap').style.animation = 'none'; $('wCap').style.visibility = 'visible';
+    candies = got; save(); hud(true);                          // cập nhật bộ đếm kẹo ngay lúc hiện phần thưởng
+    $('wX').style.display = 'flex';
+    await new Promise((res) => { $('wX').onclick = (e) => { e.stopPropagation(); res(); }; });      // bấm X để đóng vòng quay
+    chk(t); $('wX').style.display = 'none';
+    return got;
+  }
+
+  // ===== luồng chính =====
+  async function runGame(t) {
+    show('q', 'normal');
+    // ---- Câu 1 (dễ) ----
+    showPanel('qa'); setX(true); hud(true);
+    const r1 = await ask(pickT(EASY), false, t); chk(t);
+    await sleep(700); chk(t);
+    if (!r1.ok) {
+      showWhy(r1);
+      await say('heh. nope. [[r:better luck next time]], kid.', t); hideDlg();
+      await showSummary(t, 'BETTER LUCK NEXT TIME', 'lost', candies);
+      await finish('lost', t); return;
+    }
+    prefetchHard();
+    await say('hehh, not bad. time to [[b:spin the wheel]]!', t); hideDlg();
+    // ---- Vòng quay ----
+    setX(true);
+    const got = await wheelGame(t); chk(t);
+    cancelAnimationFrame(wheelRaf);
+    showPanel('qa'); $('qa').style.display = 'none';          // đóng vòng quay, hiện lại Sans
+    show('small', 'shrug');                                    // Sans đổi dáng "whoops"
+    await say('whoops... my bad. [[r:mechanical issues]], ya know?', t); hideDlg();
+    show('q', 'normal');                                       // quay lại model ban đầu
+    candies = got; save(); hud(true);
+    // ---- Kèo cược ----
+    showPanel('gamble');
+    $('gInfo').innerHTML = 'DOUBLE YOUR CANDIES<br>IF YOU BEAT QUESTION 2?<br><span style="color:#ff4455">LOSE 1 IF YOU FAIL.</span>';
+    $('gamble').style.display = 'none';
+    await say('hey, wanna [[b:double your candies]] if you beat question 2? ...but [[r:lose 1]] if you fail.', t); chk(t);
+    await say('oh, and there will be [[r:8 choices]] instead of 4. you sure?', t); chk(t);
+    $('gamble').style.display = 'block'; dlg.style.display = 'block';
+    const yes = await new Promise((res) => { $('gYes').onclick = () => res(true); $('gNo').onclick = () => res(false); });
+    chk(t); hideDlg();
+    if (!yes) {
+      await say('smart choice. see ya, kid.', t); hideDlg();
+      await showSummary(t, 'SAFE! CANDIES KEPT', 'ok', candies);
+      await finish('ok', t); return;
+    }
+    // ---- Câu 2 (cực khó) ----
+    await fadeOut(500); chk(t);
+    setMusic('hard');
+    stage.classList.add('dark'); show('q', 'normal');
+    showPanel('qa'); hud(true); setX(true);
+    await fadeIn(700); chk(t);
+    const r2 = await ask(pickHard(), true, t); chk(t);
+    await sleep(700); chk(t);
+    if (r2.ok) {
+      candies *= 2; save(); hud(true);
+      await say('...huh. you actually got it. fine, [[b:' + candies + ' candies]].', t); hideDlg();
+      await showSummary(t, 'DOUBLED!', 'ok', candies);
+      await finish('ok', t); return;
+    }
+    candies = Math.max(0, candies - 1); save(); hud(true);
+    showWhy(r2);
+    await say('geez, almost got it. [[r:better luck next time]], kid.', t); hideDlg();
+    await showSummary(t, 'WRONG! -1 CANDY', 'lost', candies);
+    await finish('lost', t);
+  }
+  // màn tổng kết: tổng số kẹo nhận được + dấu X quay lại phần chọn nhân vật
+  async function showSummary(t, note, tone, total, center) {
+    const el = $('summary'); el.className = center ? 'center' : '';
+    el.innerHTML = '<div class="sn ' + (tone || '') + '">' + note + '</div><div class="sc"></div><div class="sl">TOTAL CANDIES</div><div class="num">' + total + '</div>';
+    el.querySelector('.sc').appendChild(candyCv(9));
+    hud(false); setX(false); dlg.style.display = 'none'; showPanel('summary');
+    if (total > 0) sfx(okBuf);
+    $('sX').style.display = 'flex';
+    await new Promise((res) => { $('sX').onclick = () => res(); });
+    chk(t); $('sX').style.display = 'none';
+  }
+  async function finish(st, t) {
+    status = st; save(); chk(t);
+    await sleep(300); chk(t);
+    await fadeOut(600); chk(t);
+    await gotoSelect({ instant: true });
+    await sleep(80); await fadeIn(600);
+  }
+
+  // ===== Gaster: 1 câu hỏi thường -> chọn 1 trong 5 hộp (1,1,2,2,3 kẹo) -> nói chữ lạ -> biến mất =====
+  // chữ lạ + bản dịch tiếng Anh hiện dưới khung thoại
+  const GG = {
+    hello: ['&@%÷₫&♡\\£|●', '...so, you found me. Answer a question, and a gift awaits.'],
+    right: ['●|£\\♡&₫÷%@&', 'A fragment of knowledge... Now choose one box.'],
+    wrong: ['%&÷●@|£♡₫\\&', 'Incorrect. Forget this place and leave.'],
+    bye:   ['₫♡&@£●÷|%\\&', 'The past fades like dust... but it is never truly gone. Farewell.']
+  };
+  const gsay = (k, t) => say(GG[k][0], t, GG[k][1]);
+  // vị trí/kích thước Gaster (to hơn, đứng thấp hơn) + model 2
+  function gasModel(n) {
+    const gb = $('gasBig');
+    if (n === 2) { gb.src = 'assets/gaster-b.png'; gb.style.height = '400px'; gb.style.left = '10px'; gb.style.top = '215px'; }
+    else { gb.src = 'assets/gaster.png'; gb.style.height = '430px'; gb.style.left = '70px'; gb.style.top = '185px'; }
+  }
+  // mỗi 5 giây: 50% giật glitch, 50% chuyển sang model 2 một lúc
+  let gasIdleI = null, gasIdleT = null;
+  function gasIdleStop() { clearInterval(gasIdleI); clearTimeout(gasIdleT); gasIdleI = gasIdleT = null; const gb = $('gasBig'); gb.classList.remove('gl', 'flick'); if (gb.getAttribute('src') !== 'assets/gaster.png') gasModel(1); }
+  function gasIdleStart(t) {
+    gasIdleStop(); const gb = $('gasBig');
+    gasIdleI = setInterval(() => {
+      if (!alive(t)) { gasIdleStop(); return; }
+      if (Math.random() < 0.5) { gb.classList.remove('gl'); void gb.offsetWidth; gb.classList.add('gl'); setTimeout(() => gb.classList.remove('gl'), 600); }
+      else { gb.classList.remove('flick'); void gb.offsetWidth; gb.classList.add('flick'); gasModel(2); gasIdleT = setTimeout(() => { gb.classList.remove('flick'); void gb.offsetWidth; gb.classList.add('flick'); gasModel(1); setTimeout(() => gb.classList.remove('flick'), 400); }, 1300); }
+    }, 5000);
+  }
+  // rương kho báu (đen/tím)
+  const CHEST = '<svg class="chs" viewBox="0 0 200 140"><g stroke="#07030f" stroke-width="5" stroke-linejoin="round">'
+    + '<ellipse class="inner" cx="100" cy="64" rx="72" ry="13" fill="#f1e8ff"/>'
+    + '<g class="body"><rect x="22" y="64" width="156" height="66" rx="6" fill="#2d1a58"/><path d="M28 84H172M28 102H172" stroke="#43267f" stroke-width="3"/>'
+    + '<rect x="22" y="114" width="156" height="16" rx="4" fill="#8d63ff"/><rect x="22" y="64" width="18" height="66" rx="4" fill="#8d63ff"/><rect x="160" y="64" width="18" height="66" rx="4" fill="#8d63ff"/>'
+    + '<rect x="87" y="64" width="26" height="52" fill="#5b36b8"/></g>'
+    + '<g class="lid"><path d="M16 68V48Q16 22 44 22H156Q184 22 184 48V68Z" fill="#3a2070"/><path d="M34 40H166M28 54H172" stroke="#51309a" stroke-width="3"/>'
+    + '<path d="M16 68V48Q16 22 44 22H54V68Z" fill="#8d63ff"/><path d="M184 68V48Q184 22 156 22H146V68Z" fill="#8d63ff"/><rect x="16" y="58" width="168" height="12" rx="3" fill="#8d63ff"/>'
+    + '<rect x="87" y="22" width="26" height="48" fill="#5b36b8"/><rect x="78" y="50" width="44" height="34" rx="5" fill="#c9a8ff"/>'
+    + '<path d="M100 56l11 5v9q0 8-11 13-11-5-11-13v-9z" fill="#2d1a58" stroke-width="3"/></g></g>'
+    + '<g fill="#efe6ff"><circle cx="84" cy="55" r="2.6"/><circle cx="116" cy="55" r="2.6"/><circle cx="84" cy="79" r="2.6"/><circle cx="116" cy="79" r="2.6"/></g></svg>';
+  async function gasGame(t) {
+    setSpeaker('gas'); setMusic('gas');
+    await fadeOut(450); chk(t);
+    stage.classList.add('gas'); stage.classList.remove('dark');
+    showPanel('qa'); $('qa').style.display = 'none';
+    sp.style.display = 'none'; sans.style.display = 'none'; clearInterval(spTimer);
+    const gb = $('gasBig'); gasModel(1); gb.classList.remove('van'); gb.style.display = 'block'; gb.style.opacity = '1';
+    setX(true); gcandy = 0; hud(false); await fadeIn(600); chk(t);
+    await gsay('hello', t); chk(t); hideDlg();
+    showPanel('qa'); setX(true);                                  // hiện khung câu hỏi (trước đó đã ẩn khi nói chuyện)
+    gasIdleStart(t);
+    const r = await ask(pickT(EASY), false, t, 'QUESTION'); chk(t);
+    gasIdleStop();
+    await sleep(700); chk(t);
+    if (!r.ok) {
+      showWhy(r);
+      await gsay('wrong', t); hideDlg();
+      await gasVanish(t); await finishG('lost', t); return;
+    }
+    await gsay('right', t); hideDlg(); chk(t);
+    // ---- 5 rương ----
+    showPanel('boxes'); $('bxInfo').innerHTML = 'CHOOSE ONE CHEST';
+    const prizes = shuffle([1, 1, 2, 2, 3]), row = $('boxRow'); row.innerHTML = '';
+    const boxes = prizes.map((pz, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bx'; b.innerHTML = '<div class="num">' + (i + 1) + '</div>' + CHEST + '<div class="lbl">x' + pz + '</div>'; row.appendChild(b); return b; });
+    const idx = await new Promise((res) => boxes.forEach((b, i) => b.addEventListener('click', () => res(i), { once: true })));
+    chk(t);
+    const openChest = (i, pickd) => {
+      const b = boxes[i], n = prizes[i]; b.classList.add('open', pickd ? 'pick' : 'other');
+      const gl = document.createElement('div'); gl.className = 'glow'; b.insertBefore(gl, b.firstChild);
+      for (let k = 0; k < n; k++) {                                           // N cây kẹo bay lên khỏi rương
+        const c = candyCv(pickd ? 5 : 3); c.className = 'cdy'; c.style.marginLeft = (-c.width / 2) + 'px'; b.appendChild(c);
+        const dx = (k - (n - 1) / 2) * (pickd ? 46 : 28), up = (pickd ? 120 : 78) + Math.random() * 14;
+        const anim = c.animate([{ transform: 'translate(0,10px) scale(.2) rotate(0deg)', opacity: 0 }, { transform: 'translate(' + dx * 0.5 + 'px,' + (-up - 26) + 'px) scale(1.15) rotate(' + (k % 2 ? 160 : -160) + 'deg)', opacity: 1, offset: 0.6 }, { transform: 'translate(' + dx + 'px,' + (-up) + 'px) scale(1) rotate(' + (k % 2 ? 360 : -360) + 'deg)', opacity: 1 }], { duration: 900 + k * 140, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards', delay: k * 120 });
+        anim.onfinish = () => { c.style.transform = 'translate(' + dx + 'px,' + (-up) + 'px)'; c.style.animation = 'cbob 1.4s ease-in-out ' + (k * 0.25) + 's infinite'; };
+      }
+    };
+    openChest(idx, true); sfx(prizeBuf); gcandy = prizes[idx]; save(); hud(false);
+    $('bxInfo').innerHTML = 'YOU GOT <span style="color:var(--acc)">' + prizes[idx] + '</span> ' + (prizes[idx] > 1 ? 'CANDIES' : 'CANDY');
+    await sleep(1500); chk(t);
+    for (let i = 0; i < boxes.length; i++) if (i !== idx) { openChest(i, false); sfx(okBuf); await sleep(280); chk(t); }
+    await sleep(900); chk(t);
+    showPanel('boxes'); setX(false);
+    await gsay('bye', t); hideDlg(); chk(t);
+    await gasVanish(t); await finishG('ok', t);
+  }
+  // đổi sang model khác 1.5s -> tan biến (tiếng biến mất phát đúng lúc bắt đầu tan)
+  async function gasVanish(t) {
+    $('qa').style.display = 'none'; $('boxes').style.display = 'none'; setX(false);
+    const gb = $('gasBig');
+    await new Promise((r) => { const im = new Image(); im.onload = r; im.onerror = r; im.src = 'assets/gaster-b.png'; });
+    gasIdleStop(); gb.style.opacity = '0'; await sleep(90); chk(t);          // nháy nhẹ khi đổi model
+    gasModel(2); gb.style.opacity = '1'; await sleep(1500); chk(t);
+    const src = gasVanBuf && sfx(gasVanBuf);
+    await dissolve(gb, 2300, t); setMusic(null);
+    gb.style.display = 'none';
+  }
+  // tan thành bụi pixel tím trôi lên (từ trên xuống dưới, lệch ngẫu nhiên)
+  function dissolve(img, dur, t) {
+    return new Promise((res) => {
+      const cv = $('gasCv'), g = cv.getContext('2d'), r = { x: img.offsetLeft, y: img.offsetTop, w: img.offsetWidth, h: img.offsetHeight };
+      const B = 4, cols = Math.ceil(r.w / B), rows = Math.ceil(r.h / B);
+      cv.width = r.w + 120; cv.height = r.h + 160; cv.style.cssText = 'display:block;left:' + (r.x - 60) + 'px;top:' + (r.y - 120) + 'px;width:' + cv.width + 'px;height:' + cv.height + 'px';
+      const oc = document.createElement('canvas'); oc.width = r.w; oc.height = r.h; const og = oc.getContext('2d'); og.imageSmoothingEnabled = false; og.drawImage(img, 0, 0, r.w, r.h);
+      const d = og.getImageData(0, 0, r.w, r.h).data, P = [];
+      for (let by = 0; by < rows; by++) for (let bx = 0; bx < cols; bx++) {
+        const px = Math.min(r.w - 1, bx * B + 2), py = Math.min(r.h - 1, by * B + 2), k = (py * r.w + px) * 4;
+        if (d[k + 3] < 128) continue;
+        const white = d[k] > 128;
+        P.push({ x: bx * B, y: by * B, white, delay: (by / rows) * 0.55 + Math.random() * 0.25, vx: (Math.random() - .3) * 40, vy: -(30 + Math.random() * 90), sw: Math.random() * 6.28 });
+      }
+      img.style.opacity = '0';
+      const t0 = performance.now();
+      (function f() {
+        if (!alive(t)) { cv.style.display = 'none'; img.style.opacity = '1'; res(); return; }
+        const u = (performance.now() - t0) / dur; g.clearRect(0, 0, cv.width, cv.height);
+        for (const p of P) {
+          const k = Math.max(0, (u - p.delay) / 0.4);              // mỗi mảnh bắt đầu rời ra ở thời điểm riêng
+          if (k >= 1) continue;
+          const x = 60 + p.x + p.vx * k + Math.sin(p.sw + k * 5) * 6 * k, y = 120 + p.y + p.vy * k * 1.6;
+          g.globalAlpha = (1 - k) * (k > 0 ? 0.95 : 1);
+          g.fillStyle = k < 0.15 ? (p.white ? '#fff' : '#000') : (p.white ? (k < 0.5 ? '#e4d8ff' : '#b794ff') : (k < 0.5 ? '#2b1255' : '#5a36b5'));
+          const s = B * (1 - k * 0.5); g.fillRect(Math.round(x), Math.round(y), s, s);
+        }
+        g.globalAlpha = 1;
+        if (u < 1 + 0.1) requestAnimationFrame(f); else { cv.style.display = 'none'; res(); }
+      })();
+    });
+  }
+  async function finishG(st, t) {
+    gstatus = st; save(); chk(t);
+    await showSummary(t, st === 'ok' ? 'CANDIES RECEIVED' : 'BETTER LUCK NEXT TIME', st === 'ok' ? 'ok' : 'lost', gcandy, true);
+    await sleep(250); chk(t);
+    await fadeOut(600); chk(t);
+    await gotoSelect({ instant: true });
+    await sleep(80); await fadeIn(600);
+  }
+  async function onGasClick() {
+    if (selStage !== 0 || gstatus) return;
+    selStage = 2; const t = token;
+    try { unlock(); await gasGame(t); } catch (e) { if (!(e instanceof Cancel)) throw e; }
+  }
+  $('cGas').addEventListener('click', onGasClick);
+
+  // ===== nhân vật bí mật: FLOWEY (thẻ tàng hình; chỉ hiện khi trang chính tải xong mọi thứ VÀ bấm phím 4) =====
+  let fstatus = null, fcandy = 0, floOn = false;
+  try { fstatus = sessionStorage.getItem('flo95.status') || null; floOn = sessionStorage.getItem('flo95.on') === '1'; } catch (e) {}
+  // giải mã sẵn các ảnh lớn (sheet Sans...) lúc rảnh để lần đầu hiện không bị đứng hình
+  setTimeout(() => ['assets/sans-sleep.png?v=4', 'assets/sans-shake.png?v=4', 'assets/sans-shrug.png', 'assets/sans-smug.png', 'assets/sans-hurt.png'].forEach((u, i) => setTimeout(() => { const im = new Image(); im.src = u; if (im.decode) im.decode().catch(() => {}); }, i * 250)), 800);
+  const floImg = new Image(); let floF = 0;
+  floImg.onload = () => { setInterval(() => { if (document.hidden) return; const big = $('floBigW').style.display !== 'none', card = floOn && $('sel').style.display === 'block'; if (!big && !card) return; floF = (floF + 1) % 12; const c = $(big ? 'floBig' : 'floSpr'), g = c.getContext('2d'); g.clearRect(0, 0, 260, 270); g.drawImage(floImg, (floF % 4) * 260, Math.floor(floF / 4) * 270, 260, 270, 0, 0, 260, 270); }, 100); };
+  floImg.src = 'assets/flowey-idle2.png?v=1';
+  let fhT = 0, fhF = 0;
+  function floBlip() {
+    fhF = fhF ? 0 : 1; $('fHead').style.backgroundPosition = fhF ? '-88px 0' : '0 0'; clearTimeout(fhT); fhT = setTimeout(() => { fhF = 0; $('fHead').style.backgroundPosition = '0 0'; }, 170);
+    if (!ctx || !floTalkBuf || gv() === 0) return;
+    voiceStop(); const src = ctx.createBufferSource(); src.buffer = floTalkBuf; src.playbackRate.value = 0.9 + Math.random() * 0.3; src.connect(voiceG); src.start(); vSrc = src;
+  }
+  const flowReady = () => { try { return !!(window.parent !== window && window.parent.__quizReady); } catch (e) { return false; } };   // trang chính đã tải xong HẾT
+  function floRefresh() {
+    $('cFlo').style.display = floOn ? 'block' : 'none'; $('selRow').style.gap = floOn ? '36px' : '60px';
+    const st = $('stF'); if (fstatus === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else st.style.display = 'none';
+  }
+  floRefresh();
+  function floTap() {
+    if (floOn || $('sel').style.display !== 'block' || selStage !== 0) return false;
+    if (!flowReady()) return false;                            // chưa tải xong -> chưa có tác dụng
+    floOn = true; try { sessionStorage.setItem('flo95.on', '1'); } catch (er) {}
+    floRefresh(); try { if (curPos === 'sel') placeSans('sel', curModel); } catch (er) {} $('cFlo').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 }); return true;
+  }
+  function floKey(e) { if (e.key !== '4' || e.repeat) return; floTap(); }
+  $('ttlMini').addEventListener('click', floTap);
+  addEventListener('keydown', floKey); addEventListener('message', (m) => { if (m.data && m.data.type === 'secret-key') floKey({ key: '4' }); });
+  const FL = { hello: ['Howdy! I\'m [[p:FLOWEY]]. Each right answer grows a flower. Pick it for 0 to 2 candies!', ''], right: ['Huh?! You actually got it right...', ''], wrong: ['Hee hee hee... [[r:WRONG]]!', ''], end: ['Now get out of here. [[p:Scram]]!', ''] };
+  const fsay = (k, t) => say(FL[k][0], t, FL[k][1]);
+  const FLD = ['....rr..rr....', '...rppr.pprr..', '..rpppppppr...', '..rppYYYpppr..', '...pYYYYYpp...', '..rpYYYYYYpr..', '..rpYYYYYpr...', '...pppYYppr...', '..rrpppppr....', '.....GG.......', '.....GG..GG...', '..GG.GG.GG....', '...GGGGGG.....', '.....GG.......'];
+  function drawFl(c, got) {
+    const g = c.getContext('2d'), P = { r: got ? '#ff9ad0' : '#8a8a8a', p: got ? '#ffd0ea' : '#cfcfcf', Y: got ? '#ffe23a' : '#6a6a6a', G: got ? '#2fc24a' : '#4a4a4a' };
+    g.clearRect(0, 0, 14, 14); FLD.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y, 1, 1); } }));
+  }
+  function floPickFlowers(t, n) {                              // n bông hoa (n = số câu đúng); mỗi bông hái: 10% được 0, 80% được 1, 10% được 2 viên kẹo, cộng ngay vào tổng
+    return new Promise((res) => {
+      const box = $('floPick'); box.innerHTML = ''; box.style.display = 'block'; let got = 0;
+      const cap = document.createElement('div'); cap.className = 'cap'; const upd = () => { cap.textContent = got >= n ? 'ALL PICKED!  TOTAL: ' + fcandy + ' CANDY' : 'PICK THE FLOWERS!  (' + got + ' / ' + n + ')   CANDY: ' + fcandy; }; upd();
+      for (let i = 0; i < n; i++) {
+        const w = document.createElement('div'); w.className = 'fl'; const c = document.createElement('canvas'); c.width = 14; c.height = 14; drawFl(c, false); w.appendChild(c); box.appendChild(w);
+        w.addEventListener('click', () => {
+          if (!alive(t) || w.classList.contains('got')) return;
+          const r = Math.random(), k = r < 0.1 ? 0 : r < 0.9 ? 1 : 2;
+          got++; fcandy += k; w.classList.add('got'); drawFl(c, true); sfx(k ? prizeBuf : nuhBuf);
+          const tag = document.createElement('div'); tag.className = 'gt'; tag.textContent = k ? '+' + k + ' CANDY' : '+0 ...'; tag.style.color = k === 2 ? '#ffe23a' : k ? '#fff' : '#888'; w.appendChild(tag);
+          upd(); if (got >= n) setTimeout(() => { box.style.display = 'none'; res(); }, 1400);
+        });
+      }
+      box.appendChild(cap);
+    });
+  }
+  async function floGame(t) {
+    setSpeaker('sans'); speaker = 'flo'; $('dhead').style.visibility = 'hidden'; $('fHead').style.display = 'block'; dlg.querySelector('.who').textContent = 'FLOWEY'; setMusic('flo');
+    await fadeOut(450); chk(t);
+    stage.classList.add('flo'); stage.classList.remove('dark', 'gas');
+    showPanel('qa'); $('qa').style.display = 'none';
+    sp.style.display = 'none'; sans.style.display = 'none'; clearInterval(spTimer);
+    $('floBigW').style.display = 'block'; setX(true); fcandy = 0; hud(false); await fadeIn(600); chk(t);
+    await fsay('hello', t); chk(t); hideDlg();
+    showPanel('qa'); setX(true);
+    const used = []; let fright = 0;
+    for (let i = 1; i <= 3; i++) {
+      const q = pickT(EASY, used); used.push(q.t);
+      const r = await ask(q, false, t, 'QUESTION ' + i + ' / 3'); chk(t);
+      await sleep(600); chk(t);
+      if (r.ok) fright++; else showWhy(r);
+      await fsay(r.ok ? 'right' : 'wrong', t); hideDlg(); chk(t);
+    }
+    if (fright > 0) { $('qa').style.display = 'none'; await floPickFlowers(t, fright); chk(t); }
+    await fsay('end', t); hideDlg(); chk(t);
+    fstatus = 'ok'; try { sessionStorage.setItem('flo95.status', 'ok'); } catch (e) {}
+    await showSummary(t, fcandy ? 'FLOWERS PICKED' : 'BETTER LUCK NEXT TIME', fcandy ? 'ok' : 'lost', fcandy, true);
+    await sleep(250); chk(t); await fadeOut(600); chk(t);
+    await gotoSelect({ instant: true }); await sleep(80); await fadeIn(600);
+  }
+  async function onFloClick() {
+    if (selStage !== 0 || fstatus) return;
+    selStage = 2; const t = token;
+    try { unlock(); await floGame(t); } catch (e) { if (!(e instanceof Cancel)) throw e; }
+  }
+  $('cFlo').addEventListener('click', onFloClick);
+  // ===== Papyrus: 3 câu hỏi dạng ô chữ (Word Search), mỗi câu đúng = 1 đĩa spaghetti + 1 kẹo (tối đa 3); sai thì bỏ qua, không chơi lại =====
+  const PP = {
+    hello: 'NYEH HEH HEH! HUMAN! I, [[p:THE GREAT PAPYRUS]], AM COOKING MY [[p:SPECIAL SPAGHETTI]]!',
+    rule: 'PICK THE [[p:FRESH INGREDIENT]], THE RIGHT WORD, TO FINISH EACH SENTENCE! BUT BEWARE OF THE [[p:ROTTEN ONES]]! NYEH!',
+    right: ['[[p:WOWIE]]! YOU FOUND IT!', 'NYEH HEH! [[p:EXCELLENT WORK]]!', 'THAT IS RIGHT! [[p:SPAGHETTI]] FOR YOU!'],
+    wrong: ['OH NO... THE WORD WAS [[p:', 'NYEH... IT WAS [[p:', 'DON\'T GIVE UP! THE WORD WAS [[p:'],
+    cook: 'NOW, LET US [[p:COOK]] THE INGREDIENTS YOU COLLECTED! NYEH HEH HEH!',
+    end3: 'INCREDIBLE! YOU ARE A [[p:TRUE SPAGHETTI MASTER]]! NYEH HEH HEH!',
+    end0: 'NYEH... [[p:NO SPAGHETTI]] THIS TIME. BUT I BELIEVE IN YOU, HUMAN!',
+    endN: 'NYEH HEH HEH! THANK YOU FOR PLAYING MY PUZZLE! [[p:TAKE YOUR CANDY]]!'
+  };
+  // câu điền từ: 1 đáp án đúng (nguyên liệu tươi) + 3 đáp án sai (nguyên liệu thối)
+  const WORDS = [
+    { t: "cook", q: "People cooked on wood, straw or charcoal ___.", w: "stoves", x: ["microwaves", "fridges", "machines"] },
+    { t: "move", q: "People often walked or rode ___.", w: "bicycles", x: ["cars", "planes", "scooters"] },
+    { t: "evening", q: "In the evening, people listened to the ___ and watched TV together.", w: "radio", x: ["internet", "tablet", "phone"] },
+    { t: "lamp", q: "People often used ___ lamps because of power cuts.", w: "oil", x: ["electric", "neon", "LED"] },
+    { t: "tools", q: "There were no modern machines, so people used simple ___ at home.", w: "tools", x: ["robots", "computers", "engines"] },
+    { t: "play", q: "Children played games like hide-and-seek and ___.", w: "tug-of-war", x: ["video games", "chess", "tennis"] },
+    { t: "water", q: "Families got water from village wells or public ___.", w: "taps", x: ["lakes", "trucks", "bottles"] },
+    { t: "streets", q: "There were fewer cars and motorbikes, so the streets were ___.", w: "quieter", x: ["noisier", "busier", "crowded"] },
+    { t: "life", q: "Life was ___. People lived close to nature and family.", w: "slower", x: ["faster", "louder", "busier"] },
+    { t: "neighbours", q: "Neighbours were close and ___ each other.", w: "helped", x: ["ignored", "avoided", "blamed"] },
+    { t: "memory", q: "Knowing about difficult times helps us ___ life today.", w: "enjoy", x: ["forget", "fear", "waste"] },
+    { t: "tradition", q: "We should keep our community ___ for the next generations.", w: "spirit", x: ["machines", "money", "traffic"] },
+    { t: "pace", q: "The present has fast ___ and modern comforts.", w: "internet", x: ["stoves", "lamps", "wells"] }
+  ];
+  // biểu tượng nguyên liệu pixel trắng đen (W trắng, G xám, D xám đậm)
+  const ING = [
+    ['...DD...', '.WWDDWW.', 'WWWWWWWW', 'WWGWWWWW', 'WWWWWWWW', 'WWWWWWGW', '.WWWWWW.', '..WWWW..'],
+    ['......DD', '....DDD.', '...WWD..', '..WWWG..', '..WWW...', '.WWG....', 'WWW.....', 'WW......'],
+    ['..WWWW..', '.WWGWWW.', 'WWWWGWWW', 'WWWWWWWW', '..GWWG..', '..WWWW..', '..WWWW..', '..WWWW..'],
+    ['........', '..WWWWW.', '.WWGWWWW', 'WWWWWWWW', 'WWWWWGWW', 'WWGWWWWW', 'WWWWWWWW', '........'],
+    ['...D....', '..DD....', '.WWWWWW.', 'WWGWWWWW', 'WWWWWWWW', 'WWWWWWWW', '.WWWWWW.', '..WWWW..'],
+    ['..WWWW..', '.WWWWWW.', 'WWGWWWWW', 'WWWWWWWW', 'WWWWWWWW', 'WWWWWWWW', '.WWWWWW.', '..WWWW..']
+  ];
+  const ING_COL = [['#e63b2e', '#a82418', '#3f9b2c'], ['#ff9a2e', '#d46a12', '#3f9b2c'], ['#f0e2c6', '#c0463a', '#8a6a4a'], ['#ffd23c', '#e3a91c', '#b8860b'], ['#e7d3f0', '#b58ccf', '#5cae3a'], ['#fff6e0', '#f2b134', '#c9a24a']];
+  function ingCv(k) {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 8; const g = c.getContext('2d');
+    ING[k % ING.length].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; const pc = ING_COL[k % ING_COL.length]; g.fillStyle = ch === 'W' ? pc[0] : ch === 'G' ? pc[1] : pc[2]; g.fillRect(x, y, 1, 1); }));
+    return c;
+  }
+  // phiên bản THỐI RỮA của cùng nguyên liệu: màu nâu xanh úa, đốm mốc, vết thâm, ruồi bay quanh
+  const ROT_COL = [['#6b6b2a', '#4a4a1c', '#2b2f12'], ['#7a5a22', '#563b14', '#2b2f12'], ['#8a8468', '#5c563c', '#3a3320'], ['#7d7a24', '#57541a', '#33320f'], ['#6c5d73', '#493d4f', '#2b2f12'], ['#8a7a50', '#5e5233', '#3a3320']];
+  function ingRotCv(k) {
+    const c = document.createElement('canvas'); c.width = 8; c.height = 8; const g = c.getContext('2d'), n = k % ING.length, pc = ROT_COL[n % ROT_COL.length];
+    ING[n].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === 'W' ? pc[0] : ch === 'G' ? pc[1] : pc[2]; g.fillRect(x, y, 1, 1); }));
+    const d = g.getImageData(0, 0, 8, 8).data, on = (x, y) => x >= 0 && y >= 0 && x < 8 && y < 8 && d[(y * 8 + x) * 4 + 3] > 0;
+    let seed = 7 + k * 13; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { if (!on(x, y)) continue; const q = rnd();
+      if (q < 0.17) { g.fillStyle = '#8fd13a'; g.fillRect(x, y, 1, 1); }          // mốc xanh
+      else if (q < 0.27) { g.fillStyle = '#d7e0c4'; g.fillRect(x, y, 1, 1); }     // mốc trắng
+      else if (q < 0.4) { g.fillStyle = '#1a1c0a'; g.fillRect(x, y, 1, 1); } }    // vết thâm đen
+    for (let x = 0; x < 8; x++) { let ly = -1; for (let y = 0; y < 8; y++) if (on(x, y)) ly = y; if (ly >= 0 && ly < 7 && rnd() < 0.35) { g.fillStyle = '#7c8a1e'; g.fillRect(x, ly + 1, 1, 1); } }   // dịch chảy xuống
+    g.fillStyle = '#111'; [[0, 0], [7, 1], [0, 6]].forEach(([x, y]) => { if (!on(x, y)) g.fillRect(x, y, 1, 1); });   // ruồi
+    return c;
+  }
+  function rotSwap(btn, ic) {
+    const old = btn.querySelector('canvas'); if (!old || btn.dataset.rotted) return; btn.dataset.rotted = '1';
+    const c = ingRotCv(ic); old.replaceWith(c);
+    c.animate([{ transform: 'scale(1.35) rotate(-10deg)' }, { transform: 'scale(.95) rotate(6deg)' }, { transform: 'scale(1) rotate(0)' }], { duration: 380, easing: 'ease-out' });
+  }
+  function plateSvg() { return '<svg viewBox="0 0 90 38"><ellipse cx="45" cy="28" rx="42" ry="9" fill="#e9e4da" stroke="#07030f" stroke-width="3"/><ellipse cx="45" cy="26" rx="30" ry="6" fill="#cfc8ba"/><path d="M18 24Q22 6 45 6Q68 6 72 24Q60 30 45 30Q30 30 18 24Z" fill="#ffcf4a" stroke="#07030f" stroke-width="3"/><path d="M28 20Q45 10 62 20M32 14Q45 8 58 14" stroke="#e2a31c" stroke-width="3" fill="none"/><circle cx="45" cy="11" r="5" fill="#e63b2e" stroke="#07030f" stroke-width="2"/></svg>'; }
+  function papCleanup() {
+    $('papBig').style.display = 'none'; $('papBig').getAnimations().forEach((a) => a.cancel()); $('papFx').innerHTML = ''; $('papShelf').style.display = 'none'; $('papPot').style.display = 'none'; $('wsBox').style.display = 'none';
+    stage.classList.remove('pap');
+  }
+  // ---- kệ nguyên liệu (3 ô ở góc trái): mỗi câu đúng thu được 1 nguyên liệu ----
+  let shelfN = 0, shelfIc = [];
+  const stK = () => stage.getBoundingClientRect().width / 1280;
+  function stPos(r) { const st = stage.getBoundingClientRect(), k = st.width / 1280; return { x: (r.left - st.left) / k, y: (r.top - st.top) / k, w: r.width / k, h: r.height / k }; }
+  function shelfReset() { shelfN = 0; shelfIc = []; document.querySelectorAll('#papShelf .sl').forEach((e) => { e.innerHTML = ''; e.classList.remove('on'); }); $('papShelf').style.display = 'block'; }
+  async function collectIng(t, card, ic) {
+    const slot = document.querySelectorAll('#papShelf .sl')[shelfN], fx = $('papFx'), a = stPos(card.getBoundingClientRect()), b = stPos(slot.getBoundingClientRect());
+    const c = ingCv(ic); c.style.left = (a.x + a.w / 2 - 27) + 'px'; c.style.top = (a.y + a.h / 2 - 27) + 'px'; c.style.width = '54px'; c.style.height = '54px'; c.style.filter = 'drop-shadow(0 0 8px #fff)'; fx.appendChild(c);
+    const dx = b.x + b.w / 2 - 27 - (a.x + a.w / 2 - 27), dy = b.y + b.h / 2 - 27 - (a.y + a.h / 2 - 27);
+    const an = c.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(' + dx * .4 + 'px,' + (dy * .4 - 70) + 'px) scale(1.5) rotate(180deg)', offset: .45 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.8) rotate(360deg)' }], { duration: 800, easing: 'ease-in-out', fill: 'forwards' });
+    await new Promise((r) => { an.onfinish = r; }); chk(t);
+    c.remove(); const k2 = ingCv(ic); slot.appendChild(k2); slot.classList.add('on'); shelfIc.push(ic); shelfN++; sfx(okBuf);
+  }
+  // ---- nấu: các nguyên liệu bay vào nồi, hợp nhất thành món ăn rồi nổ ra N kẹo ----
+  async function cookAndBurst(t, nCandy) {
+    const fx = $('papFx'), pot = $('papPot'), cx = 640, cy = 300;
+    pot.style.display = 'block'; pot.style.transform = 'scale(0)';
+    await new Promise((r) => { pot.animate([{ transform: 'scale(0) translateY(60px)' }, { transform: 'scale(1.12)', offset: .7 }, { transform: 'scale(1)' }], { duration: 600, easing: 'ease-out', fill: 'forwards' }).onfinish = r; }); chk(t);
+    pot.style.transform = 'scale(1)';
+    const mouth = { x: 640, y: 255 }, slots = [...document.querySelectorAll('#papShelf .sl')];
+    const bub = () => { const d = document.createElement('i'); d.className = 'bub'; const sz = 8 + Math.random() * 16; d.style.cssText = 'width:' + sz + 'px;height:' + sz + 'px;left:' + (mouth.x - 90 + Math.random() * 180) + 'px;top:' + (mouth.y - 10) + 'px'; fx.appendChild(d); d.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(' + (-70 - Math.random() * 90) + 'px)', opacity: 0 }], { duration: 800 + Math.random() * 500, fill: 'forwards' }).onfinish = () => d.remove(); };
+    let boil = setInterval(bub, 140);
+    for (let k = 0; k < shelfIc.length; k++) {
+      const a = stPos(slots[k].getBoundingClientRect()), c = ingCv(shelfIc[k]); slots[k].innerHTML = ''; slots[k].classList.remove('on');
+      c.style.left = (a.x + a.w / 2 - 27) + 'px'; c.style.top = (a.y + a.h / 2 - 27) + 'px'; c.style.width = '54px'; c.style.height = '54px'; fx.appendChild(c);
+      const dx = mouth.x - 27 - (a.x + a.w / 2 - 27), dy = mouth.y - 27 - (a.y + a.h / 2 - 27);
+      const an = c.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(' + dx * .5 + 'px,' + (dy * .5 - 140) + 'px) scale(1.4) rotate(200deg)', offset: .5 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.3) rotate(420deg)', opacity: .2 }], { duration: 850, easing: 'ease-in', fill: 'forwards' });
+      await new Promise((r) => { an.onfinish = r; }); chk(t); c.remove(); sfx(okBuf);
+      pot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07, .93)' }, { transform: 'scale(1)' }], { duration: 260 }); for (let q = 0; q < 6; q++) bub();
+    }
+    $('papShelf').style.display = 'none';
+    await sleep(500); chk(t);
+    const sh = pot.animate([{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-8px) scale(1.04)' }, { transform: 'translateX(8px) scale(1.08)' }, { transform: 'translateX(-10px) scale(1.12)' }, { transform: 'translateX(10px) scale(1.16)' }, { transform: 'translateX(0) scale(1.2)' }], { duration: 1100, fill: 'forwards' });
+    clearInterval(boil); boil = setInterval(bub, 50);
+    await new Promise((r) => { sh.onfinish = r; }); chk(t); clearInterval(boil);
+    sfx(prizeBuf);
+    const fl0 = document.createElement('div'); fl0.className = 'flash'; fl0.style.cssText = 'left:' + (cx - 200) + 'px;top:' + (cy - 200) + 'px;width:400px;height:400px'; fx.appendChild(fl0);
+    fl0.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 500, fill: 'forwards' }).onfinish = () => fl0.remove();
+    pot.style.display = 'none'; pot.getAnimations().forEach((q) => q.cancel());
+    const d = document.createElement('div'); d.innerHTML = plateSvg(); const pl = d.firstChild; pl.setAttribute('class', 'plate'); pl.style.left = (cx - 45) + 'px'; pl.style.top = (cy - 19) + 'px'; fx.appendChild(pl);   // món ăn hiện ra
+    const sc = 3.6 + 0.5 * nCandy;
+    await new Promise((r) => { pl.animate([{ transform: 'scale(.2) translateY(60px)', opacity: 0 }, { transform: 'scale(' + sc * 1.15 + ')', opacity: 1, offset: .7 }, { transform: 'scale(' + sc + ')' }], { duration: 700, easing: 'ease-out', fill: 'forwards' }).onfinish = r; }); chk(t);
+    await sleep(600); chk(t);
+    const sh2 = pl.animate([{ transform: 'scale(' + sc + ') rotate(0)' }, { transform: 'scale(' + sc * 1.05 + ') rotate(-5deg)' }, { transform: 'scale(' + sc * 1.1 + ') rotate(5deg)' }, { transform: 'scale(' + sc * 1.18 + ') rotate(0)' }], { duration: 480, fill: 'forwards' });
+    await new Promise((r) => { sh2.onfinish = r; }); chk(t);
+    sfx(prizeBuf); pl.remove();                                              // nổ
+    const fl = document.createElement('div'); fl.className = 'flash'; fl.style.cssText = 'left:' + (cx - 180) + 'px;top:' + (cy - 180) + 'px;width:360px;height:360px'; fx.appendChild(fl);
+    fl.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.7)', opacity: 0 }], { duration: 560, easing: 'ease-out', fill: 'forwards' }).onfinish = () => fl.remove();
+    for (let k = 0; k < 22; k++) {
+      const b = document.createElement('i'); b.className = 'bit'; b.style.left = cx + 'px'; b.style.top = cy + 'px'; fx.appendChild(b);
+      const ang = Math.random() * 6.283, dist = 140 + Math.random() * 220;
+      b.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(' + Math.cos(ang) * dist + 'px,' + (Math.sin(ang) * dist + 80) + 'px) rotate(' + (Math.random() * 540) + 'deg)', opacity: 0 }], { duration: 900 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' }).onfinish = () => b.remove();
+    }
+    const cs = [];
+    for (let k = 0; k < nCandy; k++) {                                       // N kẹo văng ra
+      const c = candyCv(7); c.style.left = (cx - c.width / 2) + 'px'; c.style.top = (cy - c.height / 2) + 'px'; fx.appendChild(c); cs.push(c);
+      const ox = (k - (nCandy - 1) / 2) * 110, oy = -30 - Math.random() * 40;
+      c.animate([{ transform: 'translate(0,0) scale(.3)', opacity: 0 }, { transform: 'translate(' + ox + 'px,' + (oy - 80) + 'px) scale(1.6) rotate(200deg)', opacity: 1, offset: .55 }, { transform: 'translate(' + ox + 'px,' + oy + 'px) scale(1.3) rotate(360deg)', opacity: 1 }], { duration: 850, easing: 'ease-out', fill: 'forwards' });
+    }
+    await sleep(1900); chk(t);
+    cs.forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => c.remove());
+    await sleep(450); chk(t);
+  }
+  const psay = (text, t, face) => { if (face) setFace(face); return say(text, t); };
+  function papSpeakQuick(text, t, ms, face) {
+    if (face) setFace(face);                          // nói ngắn: tự đóng, NHƯNG chỉ sau khi gõ xong + đủ thời gian đọc (tỉ lệ độ dài câu)
+    return new Promise((res, rej) => {
+      say(text, t).then(res, rej); const mine = typing;
+      const plain = hlParse(text).plain, hold = Math.max(ms || 1500, plain.length * 75 + 1400), nxt = dlg.querySelector('.nxt');
+      let shown = 0;
+      const poll = setInterval(() => {
+        if (!alive(t) || typing !== mine || !mine) { clearInterval(poll); return; }
+        if (nxt.style.visibility === 'visible') {          // đã gõ xong -> bắt đầu tính giờ đọc
+          if (!shown) shown = performance.now();
+          if (performance.now() - shown >= hold) { clearInterval(poll); if (typing === mine) mine(); }
+        }
+      }, 100);
+    });
+  }
+  function askWord(item, idx, t) {
+    return new Promise((resolve) => {
+      const box = $('wsCards'); box.innerHTML = ''; box.className = ''; window.__right = item.w;
+      $('wsTag').textContent = 'ORDER ' + idx + ' / 3'; $('wsQ').innerHTML = item.q.replace('___', '<b>______</b>');
+      const icons = shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4);
+      const list = shuffle([{ t: item.w, ok: true }].concat(item.x.map((x) => ({ t: x, ok: false })))).map((o, i) => Object.assign(o, { ic: icons[i] }));
+      const btns = list.map((o) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.appendChild(ingCv(o.ic)); const sp = document.createElement('span'); sp.textContent = o.t; b.appendChild(sp); box.appendChild(b); return b;
+      });
+      list.forEach((o, i) => btns[i].addEventListener('click', () => {
+        if (!alive(t) || box.classList.contains('lock')) return;
+        box.classList.add('lock'); sfx(o.ok ? okBuf : nuhBuf);
+        btns[i].classList.add(o.ok ? 'fresh' : 'rot');
+        if (!o.ok) { const g = list.findIndex((x) => x.ok); btns[g].classList.add('fresh'); }
+        btns.forEach((b, k) => { if (!b.classList.contains('fresh') && !b.classList.contains('rot')) b.classList.add('dim'); });
+        list.forEach((q, k) => { if (!q.ok) rotSwap(btns[k], q.ic); });                  // đáp án sai: hiện nguyên liệu thối rữa
+        resolve({ ok: o.ok, ic: o.ic, el: btns[i], word: o.t });
+      }));
+    });
+  }
+  async function papGame(t) {
+    setSpeaker('pap'); setFace('normal'); setMusic('pap');
+    await fadeOut(450); chk(t);
+    stage.classList.add('pap'); stage.classList.remove('dark', 'gas');
+    showPanel('qa'); $('qa').style.display = 'none';
+    sp.style.display = 'none'; sans.style.display = 'none'; clearInterval(spTimer);
+    const big = $('papBig'), spr = $('papSp'); big.style.display = 'none'; $('papFx').innerHTML = '';
+    setX(false); pcandy = 0; hud(false);
+    const CEN = 'translate(510px, -124px) scale(1.75)';                    // vị trí giữa màn hình, to
+    const hop = () => { spr.classList.remove('hop'); void spr.offsetWidth; spr.classList.add('hop'); };
+    await sleep(900); chk(t);                                               // màn hình đen một nhịp
+    await fadeIn(400); chk(t);
+    big.style.transform = 'translate(510px, 700px) scale(1.75)'; big.style.display = 'block';
+    sfx(papNyehBuf);                                                        // Papyrus nhảy vọt lên từ dưới hư không, một lần duy nhất
+    await new Promise((res) => { const a = big.animate([{ transform: 'translate(510px, 700px) scale(1.75)' }, { transform: 'translate(510px, -238px) scale(1.75)', offset: .55 }, { transform: 'translate(510px, -88px) scale(1.75)', offset: .8 }, { transform: CEN }], { duration: 1200, easing: 'ease-out', fill: 'forwards' }); a.onfinish = res; });
+    chk(t); await sleep(300); chk(t);
+    await psay(PP.hello, t, 'happy'); chk(t); await psay(PP.rule, t, 'normal'); chk(t); hideDlg();
+    // thu nhỏ lại và về góc màn hình rồi bắt đầu trò chơi
+    await new Promise((res) => { const a = big.animate([{ transform: CEN }, { transform: 'translate(0,0) scale(1)' }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' }); a.onfinish = res; });
+    chk(t); big.style.transform = 'none'; big.getAnimations().forEach((a) => a.cancel());
+    setFace('smug'); setX(true); shelfReset();
+    const items = []; for (let k = 0; k < 3; k++) items.push(pickT(WORDS, items.map((x) => x.t)));
+    for (let n = 0; n < 3; n++) {
+      showPanel('wsBox'); setX(true);
+      const r = await askWord(items[n], n + 1, t); chk(t);
+      await sleep(500); chk(t);
+      if (r.ok) {
+        pcandy++; save(); hop(); setFace('wow');
+        await sleep(700); chk(t);
+        await collectIng(t, r.el, r.ic); chk(t);                        // nguyên liệu đúng bay lên góc màn hình
+        $('wsBox').style.display = 'none';
+        await papSpeakQuick(pick(PP.right), t, 1300, pick(['happy', 'wow'])); chk(t);
+      } else {
+        await papSpeakQuick(pick(PP.wrong) + items[n].w.toUpperCase() + ']]!', t, 2200, pick(['sad', 'sweat', 'cry', 'angry'])); chk(t);
+      }
+      hideDlg();
+    }
+    $('wsBox').style.display = 'none'; setX(false);
+    if (pcandy > 0) {
+      await psay(PP.cook, t, 'smug'); chk(t); hideDlg();
+      await cookAndBurst(t, pcandy); chk(t);
+    }
+    await psay(pcandy === 3 ? PP.end3 : pcandy === 0 ? PP.end0 : PP.endN, t, pcandy === 3 ? 'cool' : pcandy === 0 ? 'cry' : 'happy'); chk(t); hideDlg();
+    await finishP(pcandy > 0 ? 'ok' : 'lost', t);
+  }
+  async function finishP(st, t) {
+    pstatus = st; save(); chk(t);
+    $('papBig').style.display = 'none'; $('papFx').innerHTML = ''; $('papShelf').style.display = 'none'; $('papPot').style.display = 'none'; setMusic(null);
+    await showSummary(t, st === 'ok' ? 'CANDIES RECEIVED' : 'BETTER LUCK NEXT TIME', st === 'ok' ? 'ok' : 'lost', pcandy, true);
+    await sleep(250); chk(t);
+    await fadeOut(600); chk(t);
+    await gotoSelect({ instant: true });
+    await sleep(80); await fadeIn(600);
+  }
+  async function onPapClick() {
+    if (selStage !== 0 || pstatus) return;
+    selStage = 2; const t = token;
+    try { unlock(); await papGame(t); } catch (e) { if (!(e instanceof Cancel)) throw e; }
+  }
+  $('cPap').addEventListener('click', onPapClick);
+
+  $('gasSpr').addEventListener('click', onGasClick);
+
+  // ===== nút =====
+  $('bPrev').addEventListener('click', () => post('quiz-prev'));
+  $('bNext').addEventListener('click', () => post('quiz-next'));
+  $('bReset').addEventListener('click', async () => { token++; floOn = false; fstatus = null; try { sessionStorage.removeItem('flo95.on'); sessionStorage.removeItem('flo95.status'); } catch (e) {} status = null; candies = 0; gstatus = null; gcandy = 0; pstatus = null; pcandy = 0; save(); await fadeOut(300); await gotoSelect({ instant: true }); await fadeIn(400); });
+  $('bX').addEventListener('click', async () => { token++; cancelAnimationFrame(wheelRaf); await fadeOut(300); await gotoSelect({ instant: true }); await fadeIn(400); });
+
+  // Phím Backspace / Enter không có tác dụng ở slide này (tránh xung đột khi bấm nhầm)
+  addEventListener('keydown', (e) => { if (e.key === 'Backspace' || e.key === 'Enter' || e.key === ' ') e.preventDefault(); });
+
+  // trang trí nền: tim, xương, ô vuông trôi lên chậm
+  (function () { const d = $('deco'); for (let i = 0; i < 18; i++) { const e = document.createElement('i'); e.className = ['', 'h', 'b', ''][i % 4]; e.style.left = (Math.random() * 96) + '%'; e.style.animationDuration = (9 + Math.random() * 10) + 's'; e.style.animationDelay = (-Math.random() * 18) + 's'; d.appendChild(e); } })();
+  // khởi động
+  blk.style.opacity = '0';
+  initAudio(); try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+  gotoSelect({ instant: true });
+  post('quiz-ready');
+  window.__sans95 = { dbg: () => ({ ctx: ctx && ctx.state, gasMus: !!gasMusBuf, gasTalk: !!gasTalkBuf, gasVan: !!gasVanBuf, gasPlaying: !!gasSrc, talk: !!talkBuf, sel: !!selBuf, src: !!selSrc, music: musicWant, mega: !!(megaEl && !megaEl.paused), voices: window.__voices || 0 }), get status() { return status; }, get candies() { return candies; } };
+})();
+</script>
+</body>
+</html>

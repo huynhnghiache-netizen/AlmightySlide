@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide 10 - the ending</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: default; }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<!--
+  SLIDE 10 (cảnh kết) - "Remembering the Past":
+  - 0:00-0:39  màn hình chia đôi bằng đường chéo: dưới-trái là quá khứ (ảnh cổ, hạt phim, năm tụt 1985 -> 1900),
+               trên-phải là hiện đại (neon, glitch, năm tăng 2026 -> 2100). Ảnh mỗi bên đổi theo nhịp nhạc (lệch nhịp nhau),
+               càng về cuối đường chéo xoay càng nhanh, năm kéo về 2026.
+  - 0:39       cú drop của nhạc: flash trắng, hợp nhất thành 2026 + "Thanks for listening" (trái), credits cuộn (phải).
+  - hết bài    sập nguồn: icon pin đỏ tụt về 0, màn hình đen, tiếng "erro", rồi gửi 'power-off' lên trang chính.
+  Toàn bộ chạy theo audio.currentTime của nhạc (assets/music-waterflame.mp3, chỉ tải khi mở slide này).
+  Xem thử một khung: ?still=giây (không phát nhạc).
+-->
+<script>
+(() => {
+  'use strict';
+  const EMBED = location.search.includes('embed');
+  const STILL = parseFloat((/[?&]still=([\d.]+)/.exec(location.search) || [])[1]);
+  const IS_STILL = !isNaN(STILL);
+  const cv = document.getElementById('c'), mainCtx = cv.getContext('2d');
+  let ctx = mainCtx;
+  const mc = document.createElement('canvas'), mctx = mc.getContext('2d');       // khung phụ: vẽ cảnh montage rồi quay + vẽ bóng mờ cho cú hút hố đen
+  let W = 0, H = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  addEventListener('resize', resize); resize();
+
+  // ===== mốc thời gian (giây theo nhạc) =====
+  const TD = 39.05;               // cú drop
+  const BEAT = 0.3957;            // 151.65 nhịp/phút; nhịp neo vào cú drop
+  const DUR = 163.2;
+  const SP0 = 27;                 // bắt đầu xoay
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const TAU = Math.PI * 2;
+
+  // ===== bộ sinh số ngẫu nhiên có hạt giống (để cảnh vẽ cố định) =====
+  let sd = 1; const R = (s) => { sd = (s | 0) || 1; }; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const SW = 640, SH = 360;
+
+  // ================= ẢNH CỔ (ảnh thật có sẵn) + chỉnh màu bằng blend mode =================
+  const PHOTO_FILES = { thanks: 'assets/thanks.jpg', gate: 'assets/s1-gate.jpg', tram: 'assets/s3-tram.jpg', kitchen: 'assets/s5-kitchen.jpg', water: 'assets/s6-water.jpg', games: 'assets/s7-games.jpg', tv: 'assets/s7-tv.jpg', past: 'assets/s8-past.jpg', present: 'assets/s8-present.jpg' };
+  const photos = {};
+  function loadPhotos() {
+    return Promise.all(Object.keys(PHOTO_FILES).map((k) => new Promise((res) => { const im = new Image(); im.onload = () => { photos[k] = im; res(); }; im.onerror = res; im.src = PHOTO_FILES[k]; })));
+  }
+  function blend(src, w, op, fill, alpha) { const g = src.getContext('2d'); g.globalCompositeOperation = op; g.globalAlpha = alpha == null ? 1 : alpha; g.fillStyle = fill; g.fillRect(0, 0, w, src.height); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+  function gradeOld(img, mode) {
+    const r = Math.min(1, 760 / img.width), w = Math.round(img.width * r), h = Math.round(img.height * r), c = mk(w, h), g = c.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    blend(c, w, 'saturation', '#808080');
+    g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55; g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;   // tăng tương phản
+    if (mode === 'sepia') { blend(c, w, 'multiply', '#e4bd86'); blend(c, w, 'lighter', '#1d1209'); }
+    else { blend(c, w, 'multiply', '#efeadf'); blend(c, w, 'lighter', '#0c0c0c'); }
+    return c;
+  }
+  function gradeNew(img, mode) {
+    const r = Math.min(1, 760 / img.width), w = Math.round(img.width * r), h = Math.round(img.height * r), c = mk(w, h), g = c.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    if (mode === 'neon') {
+      blend(c, w, 'saturation', '#808080', 0.85);
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#22e6ff'); gr.addColorStop(1, '#ff3df2');
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#080826'; g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = 'source-over';
+    } else { blend(c, w, 'multiply', '#a9ddff'); blend(c, w, 'overlay', '#2a3cff', 0.35); }
+    return c;
+  }
+
+  // ================= ẢNH PIXEL/VECTOR TỰ VẼ: CỔ (tông nâu) =================
+  function oWar(g) {
+    R(11);
+    let gr = g.createLinearGradient(0, 0, 0, SH); gr.addColorStop(0, '#24150d'); gr.addColorStop(.5, '#a8652f'); gr.addColorStop(.68, '#efbb72'); gr.addColorStop(1, '#1b0f08'); g.fillStyle = gr; g.fillRect(0, 0, SW, SH);
+    let sg = g.createRadialGradient(470, 235, 4, 470, 235, 150); sg.addColorStop(0, 'rgba(255,240,200,.95)'); sg.addColorStop(.25, 'rgba(255,200,120,.6)'); sg.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = sg; g.fillRect(0, 0, SW, SH);
+    for (let k = 0; k < 6; k++) { const x = 60 + k * 100 + rnd() * 30; for (let j = 0; j < 16; j++) { g.fillStyle = 'rgba(28,17,11,' + (0.5 - j * 0.025) + ')'; g.beginPath(); g.arc(x + Math.sin(j * .6 + k) * 12 + rnd() * 8, 300 - j * 17, 9 + j * 2.4, 0, TAU); g.fill(); } }
+    g.fillStyle = 'rgba(255,235,180,.10)'; [[90, 330, 40], [560, 330, 520]].forEach(([x, y, x2]) => { g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + 8, y); g.lineTo(x2 + 40, 0); g.lineTo(x2 - 40, 0); g.fill(); });
+    g.fillStyle = '#120a06'; let x = 0; while (x < SW) { const w = 22 + rnd() * 40, h = 40 + rnd() * 90; g.beginPath(); g.moveTo(x, SH); g.lineTo(x, SH - h); for (let s = 0; s < 4; s++) g.lineTo(x + w * (s + 1) / 4, SH - h + (rnd() - .5) * 26); g.lineTo(x + w, SH); g.fill(); x += w - 2; }
+    const plane = (px, py, s) => { g.save(); g.translate(px, py); g.scale(s, s); g.fillStyle = '#0c0603'; g.beginPath(); g.moveTo(-26, 0); g.lineTo(18, -3); g.lineTo(30, 0); g.lineTo(18, 3); g.closePath(); g.fill(); [-1, 1].forEach((d) => { g.beginPath(); g.moveTo(-4, 0); g.lineTo(-14, 20 * d); g.lineTo(-8, 20 * d); g.lineTo(6, 2 * d); g.closePath(); g.fill(); }); g.beginPath(); g.moveTo(-24, 0); g.lineTo(-30, -9); g.lineTo(-26, -9); g.lineTo(-18, -1); g.fill(); g.restore(); };
+    plane(150, 92, 1.5); plane(260, 58, 1.1); plane(340, 112, .8);
+  }
+  function oBuffalo(g) {
+    R(23);
+    let gr = g.createLinearGradient(0, 0, 0, SH); gr.addColorStop(0, '#46321f'); gr.addColorStop(.42, '#e2a863'); gr.addColorStop(.52, '#f3cf92'); gr.addColorStop(1, '#2b1c10'); g.fillStyle = gr; g.fillRect(0, 0, SW, SH);
+    g.fillStyle = 'rgba(70,45,28,.55)'; g.beginPath(); g.moveTo(0, 190); for (let x = 0; x <= SW; x += 40) g.lineTo(x, 150 + Math.sin(x * .013) * 26 + rnd() * 10); g.lineTo(SW, 200); g.lineTo(0, 200); g.fill();
+    for (let k = 0; k < 7; k++) { const y = 200 + k * 24; const pg = g.createLinearGradient(0, y, 0, y + 22); pg.addColorStop(0, 'rgba(245,210,150,.85)'); pg.addColorStop(1, 'rgba(110,80,45,.9)'); g.fillStyle = pg; g.fillRect(0, y, SW, 20); g.fillStyle = 'rgba(30,20,12,.5)'; g.fillRect(0, y + 20, SW, 4); }
+    g.fillStyle = '#150d07';
+    g.beginPath(); g.ellipse(430, 296, 62, 30, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(486, 270, 22, 18, .3, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(494, 256); g.quadraticCurveTo(520, 232, 540, 244); g.quadraticCurveTo(520, 244, 506, 262); g.fill();
+    g.beginPath(); g.moveTo(480, 258); g.quadraticCurveTo(462, 232, 440, 240); g.quadraticCurveTo(462, 246, 474, 264); g.fill();
+    [[392, 318], [412, 322], [450, 322], [468, 318]].forEach(([x, y]) => g.fillRect(x - 4, y - 14, 8, 44));
+    g.fillRect(350, 290, 34, 3);
+    g.beginPath(); g.arc(342, 232, 12, 0, TAU); g.fill(); g.beginPath(); g.moveTo(342, 244); g.lineTo(328, 300); g.lineTo(354, 300); g.fill(); g.fillRect(332, 300, 8, 40); g.fillRect(344, 300, 8, 40);
+    g.beginPath(); g.moveTo(322, 224); g.lineTo(362, 224); g.lineTo(342, 204); g.closePath(); g.fill();
+    g.strokeStyle = '#140c06'; g.lineWidth = 4; for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(40 + k * 7, 360); g.quadraticCurveTo(50 + k * 14, 200 - k * 4, 100 + k * 18, 120 + k * 10); g.stroke(); }
+  }
+  function oLamp(g) {
+    R(37);
+    g.fillStyle = '#0b0603'; g.fillRect(0, 0, SW, SH);
+    let gl = g.createRadialGradient(320, 190, 6, 320, 190, 280); gl.addColorStop(0, 'rgba(255,214,130,1)'); gl.addColorStop(.18, 'rgba(235,150,60,.75)'); gl.addColorStop(.6, 'rgba(110,50,15,.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, SW, SH);
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; for (let x = 0; x < SW; x += 11) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rnd() * 4 - 2, SH); g.stroke(); }
+    g.fillStyle = '#1a0e07'; g.beginPath(); g.moveTo(80, 260); g.lineTo(560, 260); g.lineTo(600, 360); g.lineTo(40, 360); g.fill();
+    g.fillStyle = '#2b1a0e'; g.fillRect(300, 232, 40, 30); g.fillStyle = 'rgba(255,240,200,.9)'; g.beginPath(); g.moveTo(311, 232); g.quadraticCurveTo(320, 160, 329, 232); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(320, 200, 9, 22, 0, 0, TAU); g.fill();
+    g.fillStyle = '#0d0703'; [[150, 236, 34], [490, 236, 34], [230, 248, 24], [410, 248, 24]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y - r * 1.3, r * .75, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - r * 1.5, y + 60); g.quadraticCurveTo(x - r * 1.6, y - 4, x, y - 4); g.quadraticCurveTo(x + r * 1.6, y - 4, x + r * 1.5, y + 60); g.fill(); });
+  }
+  const OLD_PROC = [oWar, oBuffalo, oLamp];
+
+  // ================= ẢNH TỰ VẼ: HIỆN ĐẠI (neon) =================
+  const PAL = [{ a: '#27e6ff', b: '#ff3df2', bg: '#04051a', bg2: '#16104a', warm: '#ffd36b' }, { a: '#8dff6b', b: '#18b7ff', bg: '#02130f', bg2: '#08354a', warm: '#fff08a' }];
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const bgGrad = (g, P) => { const gr = g.createLinearGradient(0, 0, 0, SH); gr.addColorStop(0, P.bg); gr.addColorStop(1, P.bg2); g.fillStyle = gr; g.fillRect(0, 0, SW, SH); };
+  const rglow = (g, x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.globalAlpha = a; g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
+  function mSkyline(g, P) {
+    R(5); bgGrad(g, P); rglow(g, 320, 330, 300, P.b, .5);
+    for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.2 + rnd() * .6) + ')'; g.fillRect(rnd() * SW, rnd() * 190, 1.4, 1.4); }
+    g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 24; g.beginPath(); g.arc(540, 64, 20, 0, TAU); g.fill(); g.shadowBlur = 0;
+    const row = (col, hMin, hMax, lit, wMin, wMax) => { let x = -10; while (x < SW) { const w = wMin + rnd() * (wMax - wMin), h = hMin + rnd() * (hMax - hMin); g.fillStyle = col; g.fillRect(x, SH - h, w, h); for (let wy = SH - h + 6; wy < SH - 4; wy += 7) for (let wx = x + 4; wx < x + w - 4; wx += 6) if (rnd() < lit) { g.fillStyle = rnd() < .6 ? P.a : (rnd() < .5 ? P.warm : P.b); g.globalAlpha = .75; g.fillRect(wx, wy, 3, 3); g.globalAlpha = 1; } x += w + 2; } };
+    row('#0c0e33', 70, 170, .22, 18, 38); row('#05061a', 110, 230, .45, 28, 56);
+    g.fillStyle = '#04041a'; g.fillRect(298, 40, 44, 320); g.fillRect(316, 6, 8, 40); g.fillStyle = '#ff3355'; g.shadowColor = '#f35'; g.shadowBlur = 12; g.beginPath(); g.arc(320, 8, 3.5, 0, TAU); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = P.a; g.lineWidth = 2; g.globalAlpha = .8; for (let y = 70; y < 340; y += 34) { g.beginPath(); g.moveTo(298, y); g.lineTo(342, y); g.stroke(); } g.globalAlpha = 1;
+    for (let i = 0; i < 16; i++) { const x = 40 + rnd() * 560, y = 20 + rnd() * 170; g.strokeStyle = P.a; g.globalAlpha = .35; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 22 - rnd() * 18, y + 5); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = P.a; g.shadowBlur = 10; g.fillRect(x - 2, y - 2, 4, 4); g.shadowBlur = 0; }
+  }
+  function mTrails(g, P) {
+    R(9); bgGrad(g, P); const vx = 320, vy = 160; rglow(g, vx, vy, 240, P.b, .55);
+    g.fillStyle = '#05050f'; g.beginPath(); g.moveTo(vx - 6, vy); g.lineTo(vx + 6, vy); g.lineTo(SW, SH); g.lineTo(0, SH); g.fill();
+    [-1, 1].forEach((sd2) => { for (let k = 0; k < 11; k++) { const u = k / 11, x = vx + sd2 * (40 + u * u * 300), h = 20 + u * u * 230, w = 16 + u * 60; g.fillStyle = '#07082a'; g.fillRect(sd2 > 0 ? x : x - w, vy - h * .7, w, h); for (let wy = 0; wy < h; wy += 9) if (rnd() < .5) { g.fillStyle = rnd() < .5 ? P.a : P.warm; g.globalAlpha = .6; g.fillRect((sd2 > 0 ? x : x - w) + 3 + rnd() * (w - 8), vy - h * .7 + wy, 3, 3); g.globalAlpha = 1; } } });
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 170; i++) { const a = .12 * Math.PI + rnd() * .76 * Math.PI, r0 = 10 + rnd() * 70, r1 = 120 + rnd() * 380, dx = Math.cos(a), dy = Math.sin(a), c = rnd() < .5 ? P.a : (rnd() < .5 ? P.b : '#ffffff'); const gr = g.createLinearGradient(vx + dx * r0, vy + dy * r0, vx + dx * r1, vy + dy * r1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, c); g.strokeStyle = gr; g.lineWidth = .8 + rnd() * 2.4; g.beginPath(); g.moveTo(vx + dx * r0, vy + dy * r0); g.lineTo(vx + dx * r1, vy + dy * r1); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+  }
+  function mSynth(g, P) {
+    R(15); bgGrad(g, P); const hy = 210;
+    const sg = g.createLinearGradient(0, 70, 0, 210); sg.addColorStop(0, P.warm); sg.addColorStop(1, P.b); g.fillStyle = sg; g.beginPath(); g.arc(320, 150, 78, 0, TAU); g.fill();
+    g.fillStyle = P.bg; for (let k = 0; k < 7; k++) g.fillRect(230, 140 + k * 11, 180, 2 + k * .9);
+    g.fillStyle = '#080826'; g.beginPath(); g.moveTo(0, hy); for (let x = 0; x <= SW; x += 30) g.lineTo(x, hy - 10 - Math.abs(Math.sin(x * .021)) * 54 * (Math.abs(x - 320) > 140 ? 1 : .35)); g.lineTo(SW, hy); g.fill();
+    g.fillStyle = P.bg; g.fillRect(0, hy, SW, SH - hy); g.strokeStyle = P.a; g.shadowColor = P.a; g.shadowBlur = 6; g.lineWidth = 1.4;
+    for (let k = 0; k < 14; k++) { const u = k / 14, y = hy + u * u * (SH - hy); g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+    for (let k = -14; k <= 14; k++) { g.beginPath(); g.moveTo(320 + k * 6, hy); g.lineTo(320 + k * 70, SH); g.stroke(); } g.shadowBlur = 0;
+  }
+  function mGlobe(g, P) {
+    R(21); bgGrad(g, P); for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.15 + rnd() * .5) + ')'; g.fillRect(rnd() * SW, rnd() * SH, 1.3, 1.3); }
+    const cx = 320, cy = 180, r = 150; const gr = g.createRadialGradient(cx - 40, cy - 50, 10, cx, cy, r); gr.addColorStop(0, P.bg2); gr.addColorStop(1, P.bg); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+    g.strokeStyle = P.a; g.lineWidth = 1.1; g.globalAlpha = .65; g.shadowColor = P.a; g.shadowBlur = 5;
+    for (let k = 1; k < 7; k++) { const y = cy + (k / 7 * 2 - 1) * r, w = Math.sqrt(r * r - (y - cy) * (y - cy)); g.beginPath(); g.ellipse(cx, y, w, w * .22, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(cx, cy, r * Math.abs(Math.cos(k * .45)), r, 0, 0, TAU); g.stroke(); }
+    g.globalAlpha = 1; g.shadowBlur = 0; const pts = []; for (let i = 0; i < 22; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * .95; pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]); }
+    g.strokeStyle = P.b; g.globalAlpha = .6; pts.forEach((p, i) => { const q = pts[(i * 7 + 3) % pts.length]; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo((p[0] + q[0]) / 2, Math.min(p[1], q[1]) - 40, q[0], q[1]); g.stroke(); }); g.globalAlpha = 1;
+    pts.forEach((p) => { g.fillStyle = '#fff'; g.shadowColor = P.b; g.shadowBlur = 10; g.fillRect(p[0] - 2, p[1] - 2, 4, 4); }); g.shadowBlur = 0;
+    g.strokeStyle = P.a; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r + 14, 0, TAU); g.setLineDash([2, 8]); g.stroke(); g.setLineDash([]);
+  }
+  function mUI(g, P) {
+    R(27); bgGrad(g, P); const cols = 4, rows = 3, mx = 24, my = 24, gw = (SW - mx * 2 - 12 * (cols - 1)) / cols, gh = (SH - my * 2 - 12 * (rows - 1)) / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x = mx + c * (gw + 12), y = my + r * (gh + 12), k = r * cols + c; g.fillStyle = 'rgba(255,255,255,.07)'; rr(g, x, y, gw, gh, 10); g.fill(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = P.a; g.fillStyle = P.a; g.lineWidth = 3; const cxx = x + gw / 2, cyy = y + gh / 2;
+      if (k % 6 === 0) { for (let b = 0; b < 6; b++) { const h = 14 + rnd() * (gh - 40); g.fillStyle = b % 2 ? P.a : P.b; g.fillRect(x + 14 + b * (gw - 28) / 6, y + gh - 14 - h, (gw - 28) / 6 - 5, h); } }
+      else if (k % 6 === 1) { g.beginPath(); g.arc(cxx, cyy, Math.min(gw, gh) * .32, 0, TAU); g.globalAlpha = .25; g.stroke(); g.globalAlpha = 1; g.strokeStyle = P.b; g.beginPath(); g.arc(cxx, cyy, Math.min(gw, gh) * .32, -1.57, -1.57 + TAU * (.3 + rnd() * .6)); g.stroke(); }
+      else if (k % 6 === 2) { g.beginPath(); g.moveTo(x + 12, y + gh - 18); for (let s = 1; s <= 8; s++) g.lineTo(x + 12 + s * (gw - 24) / 8, y + gh - 18 - rnd() * (gh - 40)); g.stroke(); }
+      else if (k % 6 === 3) { g.fillStyle = P.a; rr(g, x + 12, y + 14, gw * .62, 20, 9); g.fill(); g.fillStyle = P.b; rr(g, x + gw * .32, y + 44, gw * .6, 20, 9); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; rr(g, x + 12, y + 74, gw * .5, 14, 7); g.fill(); }
+      else if (k % 6 === 4) { g.fillStyle = 'rgba(255,255,255,.2)'; rr(g, cxx - 30, cyy - 13, 60, 26, 13); g.fill(); g.fillStyle = P.a; g.beginPath(); g.arc(cxx + 17, cyy, 10, 0, TAU); g.fill(); }
+      else { g.beginPath(); for (let s = 0; s <= 24; s++) { const px = x + 12 + s * (gw - 24) / 24, py = cyy + Math.sin(s * .9 + k) * (gh * .22) * Math.sin(s * .25 + 1); if (s) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke(); }
+    }
+  }
+  function mOrbit(g, P) {
+    R(33); g.fillStyle = P.bg; g.fillRect(0, 0, SW, SH); for (let i = 0; i < 180; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.2 + rnd() * .7) + ')'; g.fillRect(rnd() * SW, rnd() * SH, 1 + rnd() * 1.3, 1 + rnd() * 1.3); }
+    const pg = g.createRadialGradient(320, 760, 400, 320, 760, 560); pg.addColorStop(0, '#04082a'); pg.addColorStop(.97, P.bg2); pg.addColorStop(1, P.a); g.fillStyle = pg; g.beginPath(); g.arc(320, 780, 560, 0, TAU); g.fill();
+    rglow(g, 320, 222, 300, P.a, .5);
+    for (let i = 0; i < 160; i++) { const a = -Math.PI / 2 + (rnd() - .5) * 1.1, d = 520 + rnd() * 30; g.fillStyle = rnd() < .5 ? P.warm : '#fff'; g.globalAlpha = .6 + rnd() * .4; g.fillRect(320 + Math.cos(a) * d, 780 + Math.sin(a) * d, 2, 2); } g.globalAlpha = 1;
+    g.save(); g.translate(470, 110); g.rotate(-.4); g.fillStyle = '#dfe6ff'; g.fillRect(-10, -8, 20, 16); g.fillStyle = P.a; g.fillRect(-62, -6, 46, 12); g.fillRect(16, -6, 46, 12); g.strokeStyle = '#0a1040'; g.lineWidth = 1; for (let s = 0; s < 4; s++) { g.beginPath(); g.moveTo(-62 + s * 11.5, -6); g.lineTo(-62 + s * 11.5, 6); g.moveTo(16 + s * 11.5, -6); g.lineTo(16 + s * 11.5, 6); g.stroke(); } g.restore();
+    const tg = g.createLinearGradient(130, 300, 220, 170); tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(1, P.warm); g.strokeStyle = tg; g.lineWidth = 6; g.beginPath(); g.moveTo(120, 320); g.lineTo(210, 150); g.stroke();
+    g.save(); g.translate(214, 142); g.rotate(.48); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -26); g.quadraticCurveTo(10, -6, 7, 14); g.lineTo(-7, 14); g.quadraticCurveTo(-10, -6, 0, -26); g.fill(); g.fillStyle = P.b; g.fillRect(-7, 10, 14, 5); g.restore();
+  }
+  function mCircuit(g, P) {
+    R(41); bgGrad(g, P); g.lineCap = 'round';
+    for (let i = 0; i < 46; i++) { let x = rnd() * SW, y = rnd() * SH; g.strokeStyle = rnd() < .6 ? P.a : P.b; g.globalAlpha = .55; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 5; s++) { const horiz = rnd() < .5, len = 20 + rnd() * 70; if (horiz) x += (rnd() < .5 ? -1 : 1) * len; else y += (rnd() < .5 ? -1 : 1) * len; g.lineTo(x, y); if (rnd() < .4) { x += 12 * (rnd() < .5 ? 1 : -1); y += 12; g.lineTo(x, y); } } g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = P.b; g.shadowBlur = 10; g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill(); g.shadowBlur = 0; }
+    g.fillStyle = '#060824'; g.strokeStyle = P.a; g.lineWidth = 2.5; g.shadowColor = P.a; g.shadowBlur = 14; rr(g, 240, 120, 160, 120, 8); g.fill(); g.stroke(); g.shadowBlur = 0; for (let k = 0; k < 8; k++) { g.fillStyle = P.a; g.fillRect(250 + k * 18, 108, 8, 12); g.fillRect(250 + k * 18, 240, 8, 12); g.fillRect(228, 130 + k * 13, 12, 7); g.fillRect(400, 130 + k * 13, 12, 7); }
+    g.fillStyle = P.b; g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.fillText('AI', 320, 192); g.textAlign = 'left';
+  }
+  function mStreet(g, P) {
+    R(47); bgGrad(g, P); const vx = 320, vy = 150; rglow(g, vx, vy, 220, P.b, .5);
+    [-1, 1].forEach((sd2) => { for (let k = 0; k < 8; k++) { const u = k / 8, x0 = vx + sd2 * (30 + u * 300), x1 = vx + sd2 * (30 + (u + .125) * 300), h0 = 30 + u * 260, h1 = 30 + (u + .125) * 260; g.fillStyle = k % 2 ? '#090a2e' : '#070824'; g.beginPath(); g.moveTo(x0, vy - h0); g.lineTo(x1, vy - h1); g.lineTo(x1, vy + h1 * .55); g.lineTo(x0, vy + h0 * .55); g.fill(); if (rnd() < .85) { const c = rnd() < .5 ? P.a : (rnd() < .5 ? P.b : P.warm); g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 14; const sx = x0 + (x1 - x0) * .2, sh = (h1 - h0) * 0; g.fillRect(Math.min(sx, sx + (x1 - x0) * .6), vy - h0 * .55, Math.abs(x1 - x0) * .6, 8 + u * 10); g.shadowBlur = 0; } } });
+    const fg = g.createLinearGradient(0, vy + 40, 0, SH); fg.addColorStop(0, '#0b0b30'); fg.addColorStop(1, '#14103a'); g.fillStyle = fg; g.beginPath(); g.moveTo(vx - 20, vy + 30); g.lineTo(vx + 20, vy + 30); g.lineTo(SW, SH); g.lineTo(0, SH); g.fill();
+    g.globalAlpha = .3; for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? P.a : P.b; g.fillRect(vx - 120 + k * 30, 250 + k % 3 * 20, 6, 70); } g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(210,235,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 170; i++) { const x = rnd() * (SW + 60), y = rnd() * SH; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y + 20); g.stroke(); }
+  }
+  function mDrones(g, P) {
+    R(53); bgGrad(g, P); rglow(g, 320, 340, 260, P.b, .45); let x = 0; g.fillStyle = '#04041a'; while (x < SW) { const w = 20 + rnd() * 40, h = 40 + rnd() * 90; g.fillRect(x, SH - h, w, h); x += w + 2; }
+    const pts = []; for (let i = 0; i < 12; i++) for (let j = 0; j < 22; j++) { const u = j / 21 * TAU, rad = 100 + Math.sin(u * 3) * 14; if (i === 0 || i === 11) pts.push([320 + Math.cos(u) * rad * (i ? .5 : 1), 150 + Math.sin(u) * rad * .55 * (i ? .5 : 1)]); }
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 14; j++) pts.push([260 + j * 9.5, 60 + i * 10 + Math.sin(j * .7) * 8]);
+    g.strokeStyle = P.a; g.globalAlpha = .18; g.lineWidth = 1; pts.forEach((p, i) => { const q = pts[(i + 5) % pts.length]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }); g.globalAlpha = 1;
+    pts.forEach((p) => { g.fillStyle = '#fff'; g.shadowColor = rnd() < .5 ? P.a : P.b; g.shadowBlur = 12; g.fillRect(p[0] - 2, p[1] - 2, 4, 4); }); g.shadowBlur = 0;
+  }
+  function mWind(g, P) {
+    R(61); const gr = g.createLinearGradient(0, 0, 0, SH); gr.addColorStop(0, '#0b2a5c'); gr.addColorStop(.45, '#ff8a4a'); gr.addColorStop(.6, '#ffd98a'); gr.addColorStop(1, '#0c2418'); g.fillStyle = gr; g.fillRect(0, 0, SW, SH);
+    rglow(g, 320, 215, 200, '#fff2c0', .8); g.fillStyle = '#0d3b2a'; g.beginPath(); g.moveTo(0, 230); for (let x = 0; x <= SW; x += 40) g.lineTo(x, 215 + Math.sin(x * .02) * 18); g.lineTo(SW, SH); g.lineTo(0, SH); g.fill();
+    const tur = (x, y, s, rot) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#e9f1f4'; g.beginPath(); g.moveTo(-3, 0); g.lineTo(3, 0); g.lineTo(1.5, -100); g.lineTo(-1.5, -100); g.fill(); g.translate(0, -100); g.rotate(rot); for (let b = 0; b < 3; b++) { g.rotate(TAU / 3); g.beginPath(); g.moveTo(-2, 0); g.lineTo(2, 0); g.lineTo(0.8, -62); g.lineTo(-0.8, -62); g.fill(); } g.restore(); };
+    tur(150, 262, 1.0, .3); tur(260, 245, .7, 1.1); tur(520, 270, 1.25, .8); tur(430, 240, .55, 0);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { const x = 40 + c * 34 + r * 10, y = 300 + r * 14; g.fillStyle = '#0d2a63'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 30, y); g.lineTo(x + 34, y + 11); g.lineTo(x - 4, y + 11); g.fill(); g.strokeStyle = 'rgba(140,200,255,.7)'; g.lineWidth = .7; g.beginPath(); g.moveTo(x + 15, y); g.lineTo(x + 15, y + 11); g.stroke(); }
+  }
+  const NEW_PROC = [mSkyline, mTrails, mSynth, mGlobe, mUI, mOrbit, mCircuit, mStreet, mDrones, mWind];
+
+  // ================= DANH SÁCH CẢNH CỦA TỪNG BÊN =================
+  let oldList = [], newList = [];
+  const CROPS = [[0, 0, 1, 1], [.28, .12, .6, .62], [.02, .34, .6, .62]];
+  function buildScenes() {
+    const oldSrc = [];
+    ['gate', 'tram', 'kitchen', 'water', 'games', 'tv', 'past'].forEach((k) => { if (photos[k]) oldSrc.push({ k, sep: gradeOld(photos[k], (k === 'water' || k === 'tv' || k === 'past') ? 'bw' : 'sepia') }); });
+    const procOld = OLD_PROC.map((fn) => { const c = mk(SW, SH); fn(c.getContext('2d')); return c; });
+    for (let v = 0; v < 3; v++) {
+      oldSrc.forEach((s, i) => oldList.push({ img: s.sep, crop: CROPS[(v + i) % 3], flip: false, kb: [(i % 2 ? 1 : -1), (v % 2 ? 1 : -1)] }));
+      procOld.forEach((c, i) => oldList.push({ img: c, crop: [0, 0, 1, 1], flip: v % 2 === 1, kb: [(i % 2 ? -1 : 1), 1] }));
+    }
+    // sắp xếp xen kẽ để hai ảnh liền kề không giống nhau
+    const ord = []; for (let v = 0; v < 3; v++) { const n = oldSrc.length + procOld.length; for (let i = 0; i < n; i++) ord.push(oldList[v * n + i]); } oldList = ord;
+    const newSrc = [];
+    for (let v = 0; v < 2; v++) NEW_PROC.forEach((fn) => { const c = mk(SW, SH); fn(c.getContext('2d'), PAL[v]); newSrc.push({ img: c, crop: [0, 0, 1, 1], flip: v === 1 }); });
+    const ph = photos.present ? [{ img: gradeNew(photos.present, 'cool'), crop: CROPS[0] }, { img: gradeNew(photos.present, 'neon'), crop: [.4, .02, .35, .6] }, { img: gradeNew(photos.present, 'cool'), crop: [0, .4, .55, .6] }] : [];
+    // xen kẽ ảnh thật hiện đại giữa các cảnh vẽ
+    const a = newSrc.slice(0, 10), b = newSrc.slice(10);
+    a.forEach((s, i) => { newList.push(Object.assign({ kb: [(i % 2 ? 1 : -1), 1] }, s)); if (ph[i % 3] && i % 4 === 1) newList.push(Object.assign({ kb: [1, -1] }, ph[(i >> 2) % 3])); });
+    b.forEach((s, i) => { newList.push(Object.assign({ kb: [(i % 2 ? -1 : 1), -1] }, s)); if (ph[(i + 1) % 3] && i % 4 === 2) newList.push(Object.assign({ kb: [-1, 1] }, ph[(i + 1) % 3])); });
+  }
+
+  // ================= LỊCH ĐỔI ẢNH THEO NHỊP (mỗi bên lệch nửa nhịp) =================
+  function ivBeats(t) { return t < 24 ? 5 : t < 32 ? 4 : t < 36 ? 3 : t < 38.2 ? 2 : 1; }
+  function buildSwaps(startBeat) {
+    const arr = [0]; let n = startBeat;
+    while (true) { const t = TD + n * BEAT; if (t >= TD - 0.05) break; if (t > 0.3) arr.push(t); n += ivBeats(t); }
+    return arr;
+  }
+  const SW_OLD = buildSwaps(-98.0), SW_NEW = buildSwaps(-95.5);
+  function slot(arr, t) { let i = 0; while (i + 1 < arr.length && arr[i + 1] <= t) i++; const t0 = arr[i], t1 = i + 1 < arr.length ? arr[i + 1] : TD; return { i, t0, t1, p: clamp((t - t0) / Math.max(0.2, t1 - t0), 0, 1), age: t - t0 }; }
+
+  // ================= HIỆU ỨNG HẠT PHIM, QUÉT DÒNG =================
+  const grainTile = (() => { const c = mk(160, 160), g = c.getContext('2d'), d = g.createImageData(160, 160); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); return c; })();
+  const scanTile = (() => { const c = mk(4, 4), g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 4, 1.5); return c; })();
+  let grainPat = null, scanPat = null;
+
+  // ================= VẼ MỘT BÊN =================
+  function drawEntry(e, p, pulse, extra) {
+    const img = e.img, iw = img.width, ih = img.height, cr = e.crop || [0, 0, 1, 1];
+    const rx = cr[0] * iw, ry = cr[1] * ih, rw = cr[2] * iw, rh = cr[3] * ih;
+    const s0 = Math.max(W / rw, H / rh), z = lerp(1.03, 1.16, p) * (1 + 0.014 * pulse + (extra || 0));
+    const dw = rw * s0 * z, dh = rh * s0 * z, kb = e.kb || [1, 1];
+    const dx = (W - dw) / 2 + kb[0] * (p - .5) * W * .05, dy = (H - dh) / 2 + kb[1] * (p - .5) * H * .05;
+    ctx.save();
+    if (e.flip) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(img, rx, ry, rw, rh, dx, dy, dw, dh);
+    ctx.restore();
+  }
+  function drawOldSide(t, pulse, inten) {
+    const sl = slot(SW_OLD, t), e = oldList[sl.i % oldList.length]; if (!e) return;
+    const jit = (hash(Math.floor(t * 24) + 3) - .5) * 3 * (0.5 + inten);
+    ctx.save(); ctx.translate(jit, (hash(Math.floor(t * 24) + 9) - .5) * 3);
+    const slip = sl.age < .14 ? (1 - sl.age / .14) * H * .06 * (hash(sl.i) - .5) * 2 : 0; ctx.translate(0, slip);
+    drawEntry(e, sl.p, pulse, 0); ctx.restore();
+    // tối góc, hạt phim, nhấp nháy, xước dọc
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .25, W / 2, H / 2, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(20,10,0,0)'); vg.addColorStop(1, 'rgba(20,10,0,.72)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    if (!grainPat) grainPat = ctx.createPattern(grainTile, 'repeat');
+    ctx.save(); ctx.globalAlpha = .13 + .05 * inten; ctx.globalCompositeOperation = 'overlay'; ctx.translate(-(Math.random() * 160 | 0), -(Math.random() * 160 | 0)); ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W + 160, H + 160); ctx.restore();
+    const fl = hash(Math.floor(t * 18)); ctx.fillStyle = fl > .5 ? 'rgba(255,225,170,' + ((fl - .5) * .16) + ')' : 'rgba(0,0,0,' + ((.5 - fl) * .22) + ')'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,240,210,.35)'; ctx.lineWidth = 1;
+    for (let k = 0; k < 3; k++) { if (hash(Math.floor(t * 12) * 3 + k) > .55) { const x = hash(Math.floor(t * 12) * 7 + k * 13) * W; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (hash(k + t) - .5) * 6, H); ctx.stroke(); } }
+    for (let k = 0; k < 7; k++) { const q = hash(Math.floor(t * 15) * 11 + k); ctx.fillStyle = 'rgba(255,240,215,.5)'; ctx.fillRect(hash(q * 91) * W, hash(q * 53) * H, 1 + q * 2, 1 + q * 2); }
+    if (sl.age < .22) { const u = 1 - sl.age / .22; const lg = ctx.createLinearGradient(0, 0, W, 0); lg.addColorStop(0, 'rgba(255,150,40,' + (.55 * u) + ')'); lg.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H); }
+  }
+  function drawNewSide(t, pulse, inten) {
+    const sl = slot(SW_NEW, t), e = newList[sl.i % newList.length]; if (!e) return;
+    drawEntry(e, sl.p, pulse, 0);
+    if (sl.age < .2) {                                         // lỗi RGB tách kênh + cắt lát ngang khi đổi ảnh
+      const u = 1 - sl.age / .2, off = u * W * .012;
+      ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .4 * u; ctx.translate(off, 0); drawEntry(e, sl.p, pulse, 0.01); ctx.translate(-off * 2, 0); ctx.globalAlpha = .3 * u; drawEntry(e, sl.p, pulse, 0.02); ctx.restore();
+      for (let k = 0; k < 4; k++) { const y = hash(sl.i * 7 + k) * H, h = H * (0.02 + hash(sl.i + k * 5) * .05), sh = (hash(sl.i * 3 + k) - .5) * W * .08 * u; ctx.drawImage(cv, 0, y * dpr, cv.width, h * dpr, sh, y, W, h); }
+    }
+    if (!scanPat) scanPat = ctx.createPattern(scanTile, 'repeat');
+    ctx.save(); ctx.globalAlpha = .22; ctx.fillStyle = scanPat; ctx.fillRect(0, 0, W, H); ctx.restore();
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .8); vg.addColorStop(0, 'rgba(0,10,40,0)'); vg.addColorStop(1, 'rgba(0,6,30,.6)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(30,70,160,.1)'; ctx.fillRect(0, 0, W, H); ctx.restore();
+    // khung HUD
+    const m = Math.min(W, H) * .06, L = Math.min(W, H) * .05; ctx.strokeStyle = 'rgba(120,240,255,.85)'; ctx.lineWidth = 2;
+    [[W - m, m, -1, 1], [W - m, H - m, -1, -1], [W * .5 + m * 1.5, m, 1, 1]].forEach(([x, y, sx, sy]) => { ctx.beginPath(); ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L); ctx.stroke(); });
+    ctx.fillStyle = 'rgba(140,245,255,.8)'; ctx.font = Math.round(Math.min(W, H) * .018) + 'px "Courier New", monospace'; ctx.textAlign = 'right';
+    const hx = ((sl.i * 2654435761) >>> 0).toString(16).toUpperCase().slice(0, 6); ctx.fillText('SYS//' + hx + '  NODE ' + (sl.i + 1), W - m - 6, m + L * .6 + 14); ctx.textAlign = 'left';
+  }
+
+  // ================= THANH THỜI GIAN Ở GIỮA + NĂM =================
+  function yearsAt(t) {
+    const pEnd = TD - 1.3, p = clamp(t / pEnd, 0, 1), q = clamp((t - pEnd) / 1.3, 0, 1);
+    const jit = Math.round((hash(Math.floor(t * 22)) - .5) * 8 * (0.3 + p) + Math.sin(t * 17) * 2);
+    let o = 1985 - 85 * Math.pow(p, .92) - jit, n = 2026 + 74 * Math.pow(p, .92) + jit;
+    const qe = q * q * (3 - 2 * q); o = lerp(o, 2026, qe); n = lerp(n, 2026, qe);
+    return [Math.round(o), Math.round(n)];
+  }
+  function drawBar(t, inten, pulse, fade) {
+    const cx = W / 2, cy = H / 2, bw = clamp(Math.min(W * .5, 640), 260, 720), bh = clamp(H * .125, 56, 104), x = cx - bw / 2, y = cy - bh / 2;
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(cx, cy); ctx.scale(1 + .03 * pulse, 1 + .03 * pulse); ctx.translate(-cx, -cy);
+    ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 30; ctx.fillStyle = 'rgba(6,6,12,.84)'; rr(ctx, x, y, bw, bh, bh * .22); ctx.fill(); ctx.shadowBlur = 0;
+    const sg = ctx.createLinearGradient(x, 0, x + bw, 0); sg.addColorStop(0, '#e2b878'); sg.addColorStop(.5, '#ffffff'); sg.addColorStop(1, '#4fe9ff'); ctx.strokeStyle = sg; ctx.lineWidth = 3; rr(ctx, x, y, bw, bh, bh * .22); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(cx, y + 6); ctx.lineTo(cx, y + bh - 6); ctx.stroke();
+    const [yo, yn] = yearsAt(t), fs = Math.round(bh * .56), sp = 1 + inten * 6;
+    ctx.font = 'bold ' + fs + 'px "Courier New", monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    const fast = t > SP0 ? clamp((t - SP0) / 8, 0, 1) : 0;
+    for (let k = 3; k >= 0; k--) {                                                  // vệt mờ khi số chạy nhanh
+      const a = k === 0 ? 1 : fast * .18 / k, dy = k * (4 + fast * 12);
+      ctx.globalAlpha = fade * a; ctx.fillStyle = '#f0cf98'; ctx.shadowColor = '#c78a3a'; ctx.shadowBlur = k ? 0 : 12; ctx.fillText(String(yo), cx - bw * .25, cy + 2 + dy);
+      ctx.fillStyle = '#9ff6ff'; ctx.shadowColor = '#00e0ff'; ctx.shadowBlur = k ? 0 : 14; ctx.fillText(String(yn), cx + bw * .25, cy + 2 - dy);
+    }
+    ctx.shadowBlur = 0; ctx.globalAlpha = fade;
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 8, y + bh - 14, bw - 16, 10); ctx.clip();
+    const gap = 14, half = bw / 2 - 10, off = (t * (40 + 260 * inten * inten)) % gap;
+    for (let k = 0; k < half / gap + 2; k++) { const d = k * gap + off; ctx.fillStyle = 'rgba(240,200,140,.8)'; ctx.fillRect(cx - d - 1, y + bh - 12, 2, k % 5 === 0 ? 8 : 4); ctx.fillStyle = 'rgba(120,240,255,.85)'; ctx.fillRect(cx + (gap * (half / gap + 2) - d) % (half + gap) - 1 + 0, y + bh - 12, 2, k % 5 === 0 ? 8 : 4); }
+    ctx.restore();
+    ctx.font = Math.round(bh * .15) + 'px "Courier New", monospace'; ctx.fillStyle = 'rgba(240,200,140,.75)'; ctx.fillText('< PAST', cx - bw * .25, y + 11); ctx.fillStyle = 'rgba(130,240,255,.8)'; ctx.fillText('FUTURE >', cx + bw * .25, y + 11);
+    ctx.restore(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  }
+
+  // ================= CẢNH CHÍNH 0:00 -> 0:39 =================
+  function seamAngle(t) {
+    const a0 = Math.atan2(H, W); if (t <= SP0) return a0 + 0.04 * Math.sin(t * 1.3);
+    const u = clamp((t - SP0) / (TD - 0.15 - SP0), 0, 1); return a0 + Math.pow(u, 2.3) * Math.PI * 8;
+  }
+  function halfPlane(sign, cx, cy, ang) {
+    const L = Math.hypot(W, H) * 1.6, dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy * sign, ny = dx * sign;
+    ctx.beginPath(); ctx.moveTo(cx - dx * L, cy - dy * L); ctx.lineTo(cx + dx * L, cy + dy * L); ctx.lineTo(cx + dx * L + nx * L, cy + dy * L + ny * L); ctx.lineTo(cx - dx * L + nx * L, cy - dy * L + ny * L); ctx.closePath(); ctx.clip();
+  }
+  const beatFrac = (t) => { const b = (t - TD) / BEAT; return b - Math.floor(b); };
+  function drawMontage(t) {
+    const inten = clamp(t / TD, 0, 1), bf = beatFrac(t), pulse = Math.exp(-bf * 6) * (0.35 + inten);
+    const cx = W / 2, cy = H / 2, ang = seamAngle(t);
+    const shake = t > 30 ? (t - 30) / 9 * Math.min(W, H) * .012 : 0, zr = 1 + .12 * smooth((t - 30) / 9) + .016 * pulse;
+    ctx.save(); ctx.translate(cx + (Math.random() - .5) * shake, cy + (Math.random() - .5) * shake); ctx.scale(zr, zr); ctx.translate(-cx, -cy);
+    [[1, drawOldSide, 'rgba(0,0,0,.6)'], [-1, drawNewSide, 'rgba(0,0,0,.5)']].forEach(([sg, fn, sh]) => {
+      ctx.save(); halfPlane(sg, cx, cy, ang); ctx.fillStyle = '#000'; ctx.fillRect(-W, -H, W * 3, H * 3);
+      fn(t, pulse, inten);
+      const nx = -Math.sin(ang) * sg, ny = Math.cos(ang) * sg, gr = ctx.createLinearGradient(cx, cy, cx + nx * Math.min(W, H) * .22, cy + ny * Math.min(W, H) * .22); gr.addColorStop(0, sh); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gr; ctx.fillRect(-W, -H, W * 3, H * 3); ctx.restore();
+    });
+    // đường chéo sáng
+    const L = Math.hypot(W, H) * 1.6, dx = Math.cos(ang), dy = Math.sin(ang);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const lg = ctx.createLinearGradient(cx - dx * L, cy - dy * L, cx + dx * L, cy + dy * L);
+    lg.addColorStop(0, '#e9b870'); lg.addColorStop(.5, '#ffffff'); lg.addColorStop(1, '#46e9ff'); ctx.strokeStyle = lg; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 14 + 22 * pulse;
+    ctx.lineWidth = 2.5 + 3 * pulse; ctx.beginPath(); ctx.moveTo(cx - dx * L, cy - dy * L); ctx.lineTo(cx + dx * L, cy + dy * L); ctx.stroke(); ctx.shadowBlur = 0;
+    for (let i = 0; i < 46; i++) { const s = ((hash(i) + t * (.05 + (i % 5) * .03) * (1 + inten * 3)) % 1) * 2 - 1, px = cx + dx * s * Math.max(W, H) * .8, py = cy + dy * s * Math.max(W, H) * .8, o = (hash(i * 3) - .5) * 24; ctx.fillStyle = i % 2 ? '#ffd9a0' : '#9ff6ff'; ctx.fillRect(px - dy * o, py + dx * o, 2.5, 2.5); }
+    ctx.restore();
+    // tia tốc độ khi xoay nhanh
+    if (t > 32) { const a = clamp((t - 32) / 6.5, 0, 1) * .45; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 1.2; for (let i = 0; i < 46; i++) { const aa = hash(i + 5) * TAU + t * 1.6, r0 = Math.min(W, H) * (.28 + hash(i) * .1), r1 = r0 + Math.min(W, H) * (.2 + hash(i + 40) * .4); ctx.beginPath(); ctx.moveTo(cx + Math.cos(aa) * r0, cy + Math.sin(aa) * r0); ctx.lineTo(cx + Math.cos(aa) * r1, cy + Math.sin(aa) * r1); ctx.stroke(); } ctx.restore(); }
+    ctx.restore();
+    drawBar(t, inten, pulse, 1);
+  }
+
+
+  // ================= HỐ ĐEN: 4 giây cuối trước cú drop, cả hai nửa xoay cực nhanh, có dư ảnh, bị hút vào tâm rồi biến mất =================
+  const COL = 4.0, COL_END = 0.4;
+  function drawCollapse(t) {
+    const c = clamp((t - (TD - COL)) / (COL - COL_END), 0, 1), cx = W / 2, cy = H / 2, md = Math.min(W, H), R = Math.hypot(W, H) / 2;
+    if (mc.width !== Math.round(W * dpr) || mc.height !== Math.round(H * dpr)) { mc.width = Math.round(W * dpr); mc.height = Math.round(H * dpr); }
+    ctx = mctx; mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over'; drawMontage(t); ctx = mainCtx;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const rot = Math.pow(c, 1.8) * Math.PI * 12, sc = Math.max(0.0001, 1 - Math.pow(c, 2.4) * 1.0), dth = 0.05 + 0.34 * c * c;
+    // vệt xoáy: các nét cong chạy vào tâm
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 0; i < 90; i++) {
+      const ph = (hash(i * 3) + t * (.5 + hash(i) * .8) * (1 + c * 3)) % 1, r = (1 - ph) * R * (1.05 - .45 * c), a = hash(i + 9) * TAU + rot * 1.15 + (1 - ph) * 2.2 * c;
+      const r2 = r * (.9 - .08 * c), a2 = a - .1 - .28 * c; ctx.strokeStyle = i % 3 === 0 ? 'rgba(255,214,150,' + (c * .55) + ')' : (i % 3 === 1 ? 'rgba(130,240,255,' + (c * .55) + ')' : 'rgba(255,255,255,' + (c * .45) + ')');
+      ctx.lineWidth = 1 + hash(i + 4) * 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.lineTo(cx + Math.cos(a2) * r2, cy + Math.sin(a2) * r2); ctx.stroke();
+    }
+    ctx.restore();
+    // cảnh montage: bản gốc + 7 bóng mờ lệch góc (dư ảnh)
+    for (let k = 7; k >= 0; k--) {
+      const s2 = sc * (1 + k * .05 * c), al = k ? .42 / (1 + k * .55) * (.35 + c * .65) : 1;
+      if (s2 < .002) continue;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot - k * dth); ctx.scale(s2, s2); ctx.globalAlpha = al; ctx.drawImage(mc, -W / 2, -H / 2, W, H); ctx.restore();
+    }
+    // đĩa tụ + vành sáng quanh phần cảnh đang co lại
+    const ringR = Math.max(2, sc * R * .62 + c * md * .05);
+    if (c > .02) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(1, ringR * .75), cx, cy, ringR * 1.45); rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(.35, 'rgba(255,230,190,' + (.38 * c) + ')'); rg.addColorStop(.6, 'rgba(90,220,255,' + (.28 * c) + ')'); rg.addColorStop(1, 'rgba(90,220,255,0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx, cy, ringR * 1.45, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.fillStyle = '#000'; ctx.shadowColor = 'rgba(255,240,210,.9)'; ctx.shadowBlur = 18 + 30 * c; ctx.beginPath(); ctx.arc(cx, cy, Math.max(0, md * .06 * smooth(c * 1.3) * (1 - Math.pow(c, 6) * .9)), 0, TAU); ctx.fill(); ctx.restore();
+    }
+    // sau khi bị hút hết: tối đen, chỉ còn một chấm sáng lớn dần
+    const dead = clamp((t - (TD - COL_END)) / COL_END, 0, 1);
+    if (c >= 1) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); const rr = 2 + dead * dead * md * .05; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const dg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr * 6); dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(.25, 'rgba(255,235,200,.7)'); dg.addColorStop(1, 'rgba(120,230,255,0)'); ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(cx, cy, rr * 6, 0, TAU); ctx.fill(); ctx.restore(); }
+  }
+
+  // ================= SAU CÚ DROP: 2026 + THANKS FOR LISTENING + CREDITS =================
+  const GROUPS = [
+    ['THE SHOW-OFF CREW', ['Gojo Satoru', 'Sukuna', 'Homelander', 'Gigachad']],
+    ['THE SITTING-AROUND CREW', ['Shrek', 'Doge', 'Snorlax', 'Garfield']],
+    ['THE 0.5 CREW', ['Gojo Satoru', 'Frieza', 'Darth Maul', 'Two-Face']],
+    ['THE SLEEPYHEADS', ['Sans', 'Snorlax', 'Winnie the Pooh', 'Kirby']],
+    ['THE COPY-PASTE SQUAD', ['Naruto', 'Sasuke', 'Kakashi', 'The Minions']],
+    ['THE LATE ARRIVALS', ['Goku', 'Sonic', 'The Flash', 'Gru']],
+    ['THE BATTERY LOW CLUB', ['Pikachu', 'Mario', 'Nyan Cat', 'Skibidi Toilet']],
+    ['THE MORAL SUPPORT', ['Papyrus', 'Yoda', 'Baby Yoda', 'Gaster']],
+    ['THE REAL PRESENTERS', ['Sans', 'Gaster', 'Chara', 'Papyrus', 'Undyne']]
+  ];
+  const NAMES = [...new Set(GROUPS.flatMap((g) => g[1]))];                         // tất cả tên, bỏ tên nhóm, bỏ trùng
+  const SERIF = '"Tinos", Georgia, "Times New Roman", serif';
+  function spaced(txt, x, y, sp, align) {
+    let w = 0; for (const ch of txt) w += ctx.measureText(ch).width + sp; w -= sp; let px = align === 'center' ? x - w / 2 : x;
+    for (const ch of txt) { ctx.fillText(ch, px, y); px += ctx.measureText(ch).width + sp; }
+  }
+  function drawFinal(t) {
+    const u = t - TD, portrait = W / H < 1.1, md = Math.min(W, H);
+    // nền: tối, hai vệt sáng (nâu cổ ở trái-dưới, xanh lạnh ở phải-trên) đang hòa vào nhau
+    ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, W, H);
+    const br = .5 + .5 * Math.sin(t * .9);
+    let g1 = ctx.createRadialGradient(W * .05, H * 1.0, 0, W * .05, H * 1.0, Math.max(W, H) * .8); g1.addColorStop(0, 'rgba(205,140,70,' + (.28 + .06 * br) + ')'); g1.addColorStop(1, 'rgba(205,140,70,0)'); ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+    let g2 = ctx.createRadialGradient(W * .95, 0, 0, W * .95, 0, Math.max(W, H) * .8); g2.addColorStop(0, 'rgba(60,200,255,' + (.26 + .06 * (1 - br)) + ')'); g2.addColorStop(1, 'rgba(60,200,255,0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    const ang = Math.atan2(H, W) + Math.PI * 8, cx = W / 2, cy = H / 2, L = Math.hypot(W, H), seamA = 1 - smooth(u / .5);
+    if (seamA > 0.01) { ctx.save(); ctx.globalAlpha = seamA; ctx.globalCompositeOperation = 'lighter'; const lg = ctx.createLinearGradient(cx - Math.cos(ang) * L, cy - Math.sin(ang) * L, cx + Math.cos(ang) * L, cy + Math.sin(ang) * L);
+    lg.addColorStop(0, 'rgba(233,184,112,0)'); lg.addColorStop(.35, 'rgba(233,184,112,.35)'); lg.addColorStop(.5, 'rgba(255,255,255,.5)'); lg.addColorStop(.65, 'rgba(70,233,255,.35)'); lg.addColorStop(1, 'rgba(70,233,255,0)');
+    ctx.strokeStyle = lg; ctx.lineWidth = 2; ctx.shadowColor = '#fff'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.moveTo(cx - Math.cos(ang) * L, cy - Math.sin(ang) * L); ctx.lineTo(cx + Math.cos(ang) * L, cy + Math.sin(ang) * L); ctx.stroke(); ctx.restore(); }
+    if (!portrait && u > 3.4) { ctx.save(); ctx.globalAlpha = clamp((u - 3.4) / 1.5, 0, 1) * .22; ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(W * .5), H * .12, 1, H * .76); ctx.restore(); }
+    for (let i = 0; i < 70; i++) {                                                       // hạt bụi sáng bay lên
+      const sp = 8 + hash(i + 1) * 26, y = ((hash(i * 3) * H - (u * sp)) % H + H) % H, x = (hash(i * 5) * W + Math.sin(u * .6 + i) * 14), s = .8 + hash(i * 7) * 2.2;
+      ctx.fillStyle = i % 2 ? 'rgba(255,225,170,' + (.25 + hash(i) * .45) + ')' : 'rgba(170,240,255,' + (.25 + hash(i) * .45) + ')'; ctx.fillRect(x, y, s, s);
+    }
+    // ---- khối chữ bên trái ----
+    const lx = portrait ? W / 2 : W * .075, al = portrait ? 'center' : 'left', ty = portrait ? H * .12 : H * .26;
+    const yFs = Math.round(md * (portrait ? .1 : .115)), tFs = Math.round(md * (portrait ? .1 : .125));
+    ctx.save(); ctx.textBaseline = 'alphabetic';
+    const SH0 = 2.0, SH1 = 3.1, T2 = SH1 - .3;                                         // 2026 to giữa màn hình (u 0.9 -> 2.0), rồi thu nhỏ bay về góc trái (2.0 -> 3.1)
+    let ys = '2026'; if (u < .9) { ys = ''; for (let i = 0; i < 4; i++) ys += (hash(Math.floor(u * 28) * 4 + i) * 10 | 0); }
+    const eu = clamp((u - SH0) / (SH1 - SH0), 0, 1), ee = eu < .5 ? 4 * eu * eu * eu : 1 - Math.pow(-2 * eu + 2, 3) / 2, bigK = Math.max(2.2, md * .36 / yFs);
+    if (u > .3 && ee < 1) {                                                              // tia sáng quay phía sau con số lớn
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(cx, cy); ctx.rotate(u * .35); const ra = clamp((u - .3) / .5, 0, 1) * (1 - ee) * .16;
+      for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; ctx.fillStyle = i % 2 ? 'rgba(255,220,160,' + ra + ')' : 'rgba(120,235,255,' + ra + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, Math.hypot(W, H), a, a + TAU / 56); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.font = 'bold ' + yFs + 'px "Courier New", monospace'; ctx.fillStyle = u < .9 ? '#ffffff' : '#ffe2b0'; ctx.shadowColor = 'rgba(255,200,120,.85)'; ctx.shadowBlur = (30 + 40 * (1 - ee)); ctx.globalAlpha = clamp(u / .15, 0, 1);
+    const wF = ctx.measureText('2026').width, cxF = al === 'center' ? lx : lx + wF / 2, pop = 1 + .22 * Math.exp(-Math.max(0, u - .9) * 5) * (u > .9 ? 1 : 0), sS = lerp(bigK, 1, ee) * pop;
+    ctx.save(); ctx.translate(lerp(cx, cxF, ee), lerp(cy + .35 * yFs * bigK, ty, ee)); ctx.scale(sS, sS); ctx.textAlign = 'center'; ctx.fillText(ys, 0, 0); ctx.restore();
+    { const hw = wF * sS * .6 + 14, hh = yFs * sS * .62 + 10, hx = lerp(cx, cxF, ee), hy = lerp(cy + .35 * yFs * bigK, ty, ee) - yFs * sS * .3; HIT = { x0: hx - hw, x1: hx + hw, y0: hy - hh, y1: hy + hh }; }
+    ctx.shadowBlur = 0; ctx.globalAlpha = clamp((u - T2) / .6, 0, 1); ctx.fillStyle = 'rgba(255,255,255,.55)'; const rw = Math.min(md * .55, W * .4) * clamp((u - T2) / .9, 0, 1); ctx.fillRect(al === 'center' ? lx - rw / 2 : lx, ty + md * .025, rw, 2);
+    ctx.globalAlpha = 1;
+    const lines = ['Thanks for', 'listening'];
+    ctx.font = 'italic 700 ' + tFs + 'px ' + SERIF; ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14;
+    let ci = 0;
+    lines.forEach((ln, li) => {
+      let w = 0; for (const ch of ln) w += ctx.measureText(ch).width; let px = al === 'center' ? lx - w / 2 : lx; const py = ty + md * .035 + tFs * (1.05 + li * 1.05);
+      for (const ch of ln) { const a = clamp((u - T2 - ci * .07) / .28, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.fillText(ch, px, py + (1 - a) * 18); px += ctx.measureText(ch).width; ci++; }
+    });
+    ctx.globalAlpha = clamp((u - T2 - 1.6) / 1.0, 0, 1); ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = '400 ' + Math.round(md * .027) + 'px ' + SERIF; ctx.textAlign = al;
+    ctx.fillText('Life in My Neighbourhood – 40 Years Ago', lx, ty + md * .035 + tFs * 3.55);
+    ctx.restore();
+    // ---- credits bên phải (cuộn lên, lặp lại) ----
+    drawCredits(t, u, portrait, md);
+    // ---- cú nổ khi drop ----
+    if (u < 1.4) {
+      const fa = Math.pow(1 - clamp(u / 1.0, 0, 1), 2); if (fa > 0) { ctx.fillStyle = 'rgba(255,255,255,' + fa + ')'; ctx.fillRect(0, 0, W, H); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const rad = u * md * 1.5; ctx.strokeStyle = 'rgba(255,255,255,' + (1 - u / 1.4) * .8 + ')'; ctx.lineWidth = 6 * (1 - u / 1.4) + 1; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(80,235,255,' + (1 - u / 1.4) * .6 + ')'; ctx.beginPath(); ctx.arc(cx, cy, rad * .72, 0, TAU); ctx.stroke();
+      for (let i = 0; i < 120; i++) { const a = hash(i) * TAU, sp = 160 + hash(i + 77) * 900, d = sp * (1 - Math.exp(-u * 3)) / 3, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d + 60 * u * u, s = 2 + hash(i + 9) * 6; ctx.fillStyle = i % 3 === 0 ? '#ffd9a0' : (i % 3 === 1 ? '#9ff6ff' : '#fff'); ctx.globalAlpha = 1 - u / 1.4; ctx.fillRect(x, y, s, s); }
+      ctx.restore();
+    }
+  }
+  let HIT = null;                                                                     // vùng "2026" đang hiển thị (để bấm vào là hết pin)
+  function drawCredits(t, u, portrait, md) {
+    // ảnh "Thank you for listening" chiếm trọn nửa phải (dọc: nửa dưới), bật lên với hiệu ứng pop
+    const im = photos.thanks, a0 = clamp((u - 3.0) / .8, 0, 1); if (!im || a0 <= 0) return;
+    const x0 = portrait ? W * .05 : W * .515, x1 = portrait ? W * .95 : W * .99, y0 = portrait ? H * .44 : H * .04, y1 = portrait ? H * .97 : H * .96;
+    const CR = .02, sw = im.width * (1 - 2 * CR), ar = sw / im.height; let w = x1 - x0, h = w / ar; if (h > y1 - y0) { h = y1 - y0; w = h * ar; }
+    const pop = .86 + .14 * smooth(a0) + .03 * Math.exp(-Math.max(0, u - 3.8) * 4) * Math.sin((u - 3.0) * 9), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    ctx.save(); ctx.globalAlpha = a0; ctx.translate(cx, cy + Math.sin(t * 1.3) * 3); ctx.scale(pop, pop);
+    ctx.shadowColor = 'rgba(255,200,120,.45)'; ctx.shadowBlur = 40; ctx.fillStyle = '#000'; rr(ctx, -w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 14); ctx.fill(); ctx.shadowBlur = 0;
+    rr(ctx, -w / 2, -h / 2, w, h, 12); ctx.clip(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, im.width * CR, 0, sw, im.height, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  // ================= SẬP NGUỒN: PIN HẾT -> ĐEN =================
+  let offAt = -1, errAudio = null, sentOff = false;
+  function drawOff(now) {
+    const tau = (now - offAt) / 1000;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (tau >= .15 && tau < 1.7) {
+      const vis = tau < .75 ? (Math.floor(tau * 10) % 2 === 0) : true; if (vis) {
+        const bw = Math.min(W * .28, H * .6), bh = bw * .5, x = W / 2 - bw / 2, y = H / 2 - bh / 2, k = tau < .75 ? .12 : lerp(.12, 0, smooth((tau - .75) / .8));
+        ctx.lineWidth = Math.max(3, bw * .02); ctx.strokeStyle = '#fff'; rr(ctx, x, y, bw, bh, bw * .03); ctx.stroke(); ctx.fillStyle = '#e8e8e8'; rr(ctx, x + bw + 2, y + bh * .3, bw * .05, bh * .4, 3); ctx.fill();
+        ctx.fillStyle = '#ff1111'; const fw = (bw - bw * .07) * k; if (fw > 1) { ctx.fillRect(x + bw * .035, y + bh * .1, fw, bh * .8); }
+      }
+    }
+    if (tau >= 2.4 && !sentOff) { sentOff = true; try { parent.postMessage({ type: 'power-off' }, '*'); } catch (e) {} }
+  }
+  function startOff() {
+    if (offAt >= 0) return; phase = 'off'; offAt = performance.now();
+    try { if (audio) audio.pause(); } catch (e) {}
+    try { errAudio = new Audio('assets/sfx-erro.mp3'); errAudio.volume = Math.min(1, vol() * 1.0); setTimeout(() => { try { errAudio.play().catch(() => {}); } catch (e) {} }, 150); } catch (e) {}
+  }
+
+  // ================= ÂM LƯỢNG (đọc từ cài đặt của trang chính) =================
+  function vol() {
+    try {
+      const on = localStorage.getItem('sndOn') !== '0', bo = localStorage.getItem('bgOn') !== '0', sv = parseInt(localStorage.getItem('sndVol'), 10), bv = parseInt(localStorage.getItem('bgVol'), 10);   // nhạc kết = âm thanh nền của chế độ tim xanh
+      if (!on || !bo) return 0; return ((isNaN(sv) ? 100 : sv) / 100) * ((isNaN(bv) ? 100 : bv) / 100);
+    } catch (e) { return 1; }
+  }
+
+  // ================= VÒNG LẶP + ĐỒNG BỘ THEO NHẠC =================
+  let phase = 'load', audio = null, tClock = 0, lastNow = 0, loaded = false, audioReady = false, silent = false;
+  const post = (type) => { try { if (EMBED && window.parent !== window) window.parent.postMessage({ type }, '*'); } catch (e) {} };
+  function drawLoading(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const n = Math.floor(now / 350) % 4; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = Math.round(Math.min(W, H) * .03) + 'px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillText('. '.repeat(n), W / 2, H / 2); ctx.textAlign = 'left';
+  }
+  function drawTap() { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = Math.round(Math.min(W, H) * .035) + 'px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillText('▶  CLICK TO BEGIN', W / 2, H / 2); ctx.textAlign = 'left'; }
+  function render(t, now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const barOpen = smooth(t / 1.3), barH = H * (.075 + .425 * (1 - barOpen)), close = t >= TD ? 1 - smooth((t - TD) / .5) : 1;
+    if (t < TD - COL) drawMontage(t); else if (t < TD) drawCollapse(t); else drawFinal(t);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bh2 = t < TD ? barH : H * .075 * close; if (bh2 > 0) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh2); ctx.fillRect(0, H - bh2, W, bh2); }
+    if (t < .5) { ctx.fillStyle = 'rgba(0,0,0,' + (1 - t / .5) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+  function frame(now) {
+    const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+    if (IS_STILL) { if (loaded) render(STILL, now); requestAnimationFrame(frame); return; }
+    if (phase === 'load') { drawLoading(now); if (loaded && audioReady) tryPlay(); }
+    else if (phase === 'tap') drawTap();
+    else if (phase === 'play' && silent) { tClock += dt; if (tClock >= DUR) startOff(); else render(tClock, now); }   // nhạc không tải được: vẫn chạy cảnh đúng giờ, im lặng
+    else if (phase === 'play') {
+      { const vv = vol(); audio.volume = Math.min(1, vv * .95); audio.muted = vv === 0; }                  // đổi âm lượng nền ngay khi đang phát
+      if (!audio.paused && audio.readyState >= 3) tClock += dt;
+      const at = audio.currentTime, err = at - tClock; if (Math.abs(err) > .12) tClock = at; else tClock += err * .1;
+      if (audio.ended || at >= DUR - .08) startOff(); else render(tClock, now);
+    } else if (phase === 'off') drawOff(now);
+    requestAnimationFrame(frame);
+  }
+  function tryPlay() {
+    if (phase !== 'load' && phase !== 'tap') return;
+    if (audio.error) { silent = true; phase = 'play'; tClock = 0; post('tap-done'); return; }
+    phase = 'wait';
+    audio.volume = Math.min(1, vol() * .95); audio.muted = vol() === 0;
+    const okPlay = () => { phase = 'play'; tClock = audio.currentTime; post('tap-done'); };
+    const noPlay = () => { if (audio.error) { phase = 'load'; } else { phase = 'tap'; post('need-tap'); } };       // chưa được phép phát: hiện nút bấm, trang chính mở khóa click cho khung này
+    let p; try { p = audio.play(); } catch (e) { noPlay(); return; }
+    if (p && p.then) p.then(okPlay).catch(noPlay); else okPlay();
+  }
+  addEventListener('pointerdown', () => { if (phase === 'tap') tryPlay(); });
+  // bấm đúng vào số 2026 khi nhạc chưa hết: hết pin ngay (bấm chỗ khác không làm gì)
+  // bấm / bấm phím sau khi xem >= 5 giây (chưa tới cú drop): nhảy thẳng tới cú drop (không hiện gợi ý)
+  addEventListener('message', (ev) => { const d = ev.data; if (d && d.type === 'finale' && phase === 'play' && tClock >= 5 && tClock < TD - 0.6) { tClock = TD - 0.05; if (!silent && audio) { try { audio.currentTime = TD - 0.05; } catch (e) {} } } });
+  addEventListener('message', (ev) => { const d = ev.data; if (d && d.type === 'finale' && phase === 'play' && HIT && d.x != null && d.x >= 0) { const px = d.x * W, py = d.y * H; if (px >= HIT.x0 && px <= HIT.x1 && py >= HIT.y0 && py <= HIT.y1) startOff(); } });
+  addEventListener('message', (ev) => { if (ev.data && (ev.data.type === 'finale' || ev.data.type === 'go') && phase === 'tap') tryPlay(); });
+  addEventListener('pagehide', () => { try { audio && audio.pause(); } catch (e) {} });
+
+  // ===== khởi động: tải ảnh + dựng cảnh; nhạc chỉ tải khi mở slide này =====
+  (async () => {
+    await loadPhotos();
+    try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+    buildScenes(); loaded = true; window.__ready = true;
+  })();
+  if (!IS_STILL) {
+    audio = new Audio('assets/music-waterflame.mp3?v=1'); audio.preload = 'auto';
+    const ok = () => { audioReady = true; };
+    audio.addEventListener('canplaythrough', ok, { once: true }); audio.addEventListener('error', ok, { once: true }); setTimeout(ok, 14000);
+    audio.addEventListener('ended', startOff); audio.load();
+  }
+  requestAnimationFrame(frame);
+
+  addEventListener('keydown', (e) => {
+    if (!EMBED || window.parent === window) return;
+    if (e.key === 'Backspace') e.preventDefault();
+    window.parent.postMessage({ type: 'slide-key', key: e.key }, '*');
+  });
+})();
+</script>
+</body>
+</html>

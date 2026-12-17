@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Life in My Neighbourhood - 40 Years Ago (slide source)</title>
+  <!-- Phông chữ web (cần internet). Không có mạng thì trình duyệt dùng phông thay thế trong slides.css -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&family=Public+Sans:wght@400;500&family=Prompt:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="slides.css">
+</head>
+<body>
+<!--
+  NGUỒN CHỈNH SỬA CỦA 10 SLIDE.
+  - Sửa chữ: sửa trực tiếp trong file này. Sửa vị trí/màu/cỡ chữ: sửa slides.css.
+  - Thay ảnh: thay file trong thư mục assets/ (giữ nguyên tên) hoặc đổi đường dẫn src.
+  - Sau khi sửa, chạy "node render.js" để xuất lại slide1.png ... slide10.png cho index.html.
+-->
+<main class="deck">
+
+  <!-- 1. Tiêu đề -->
+  <section class="slide s1" id="slide1">
+    <h1>Life in My Neighbourhood - 40 Years Ago</h1>
+    <hr class="rule">
+    <p class="subtitle">Unit 4: Remembering the Past</p>
+    <img class="photo" src="assets/s1-gate.jpg" alt="Old village gate with a woman carrying baskets">
+  </section>
+
+  <!-- 2. Thành viên nhóm -->
+  <section class="slide s2" id="slide2">
+    <h2 class="title">Group Members</h2>
+    <hr class="rule">
+    <div class="member m1">
+      <img src="assets/icon-presenter.png" alt="">
+      <div><h3>Presenter</h3><p>Huỳnh Nghĩa</p></div>
+    </div>
+    <div class="member m2">
+      <img src="assets/icon-researcher.png" alt="">
+      <div><h3>Researcher</h3><p>Chi Hiếu</p></div>
+    </div>
+    <div class="member m3">
+      <img src="assets/icon-designer.png" alt="">
+      <div><h3>Slide Designer</h3><p>Hoàn My</p></div>
+    </div>
+    <div class="member m4">
+      <img src="assets/icon-image.png" alt="">
+      <div><h3>Image Collector</h3><p>Đăng Khoa</p><p>Ngọc Hân</p></div>
+    </div>
+  </section>
+
+  <!-- 3. A Look at the Past -->
+  <section class="slide s3" id="slide3">
+    <h2 class="title">A Look at the Past</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Simple Life</h3><p>Life was slower. People lived close to nature and family.</p></article>
+    <article class="card c2"><h3>Close Neighbours</h3><p>Neighbours were close and helped each other.</p></article>
+    <div class="pic">
+      <figure class="photo"><img src="assets/s3-tram.jpg" alt="Tram and bicycles on an old street"></figure>
+      <canvas class="ptape tl" width="120" height="40"></canvas>
+      <canvas class="ptape tr" width="120" height="40"></canvas>
+    </div>
+  </section>
+
+  <!-- 4. How People Moved Around -->
+  <section class="slide s4" id="slide4">
+    <h2 class="title">How People Moved Around</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Walking and Cycling</h3><p>People often walked or rode bicycles.</p></article>
+    <article class="card c2"><h3>Quiet Streets</h3><p>There were fewer cars and motorbikes. The streets were quieter.</p></article>
+    <figure class="photo"><img src="assets/s4-tram.jpg" alt="Tram and bicycles on a street"></figure>
+  </section>
+
+  <!-- 5. Daily Life at Home -->
+  <section class="slide s5" id="slide5">
+    <h2 class="title">Daily Life at Home</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Simple Tools at Home</h3><p>There were no modern machines. People used simple tools.</p></article>
+    <article class="card c2"><h3>Cooking the Old Way</h3><p>People cooked on wood, straw or charcoal stoves.</p></article>
+    <figure class="photo"><img src="assets/s5-kitchen.jpg" alt="Traditional kitchen with a wood fire"></figure>
+  </section>
+
+  <!-- 6. Water and Electricity -->
+  <section class="slide s6" id="slide6">
+    <h2 class="title">Water and Electricity</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Water from the Village</h3><p>Families got water from village wells or public taps.</p></article>
+    <article class="card c2"><h3>Limited Electricity</h3><p>People often used oil lamps because of power cuts.</p></article>
+    <figure class="photo"><img src="assets/s6-water.jpg" alt="Women collecting water in a river"></figure>
+  </section>
+
+  <!-- 7. How People Spent Free Time -->
+  <!-- 7. LƯU Ý: slide 7 có làng pixel, bố cục mới nằm trong slide7-anim.html; render.js xuất slide7.png từ file đó (phần này chỉ là bản cũ) -->
+  <section class="slide s7" id="slide7">
+    <h2 class="title">How People Spent Free Time</h2>
+    <hr class="rule">
+    <article class="card c1"><h3>Outdoor Games</h3><p>Children played games like hide-and-seek and tug-of-war.</p></article>
+    <article class="card c2"><h3>Evenings Together</h3><p>In the evening, people listened to the radio and watched TV together.</p></article>
+    <figure class="photo p1"><img src="assets/s7-games.jpg" alt="Children playing folk games"></figure>
+    <figure class="photo p2"><img src="assets/s7-tv.jpg" alt="Neighbours watching TV together"></figure>
+  </section>
+
+  <!-- 8. Key Changes Over 40 Years -->
+  <section class="slide s8" id="slide8">
+    <h2 class="title">Key Changes Over 40 Years</h2>
+    <hr class="rule">
+    <figure class="photo p1"><img src="assets/s8-past.jpg" alt="Street in the 1980s"></figure>
+    <figure class="photo p2"><img src="assets/s8-present.jpg" alt="City skyline in the 2020s"></figure>
+    <article class="card c1">
+      <h3>The Past (1980s)</h3>
+      <ul><li>Simple technology</li><li>A slower pace of life</li><li>Talking face to face</li></ul>
+    </article>
+    <svg class="arrow" viewBox="0 0 100 40" aria-hidden="true"><path d="M2 20 H92 M76 6 L94 20 L76 34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <article class="card c2">
+      <h3>The Present (2020s)</h3>
+      <ul><li>Modern comforts</li><li>Fast internet</li><li>A faster pace of life</li></ul>
+    </article>
+  </section>
+
+  <!-- 9. Keeping Our Memories -->
+  <section class="slide s9" id="slide9">
+    <h2 class="title">Keeping Our Memories</h2>
+    <hr class="rule">
+    <div class="vline l"></div><div class="vline r"></div>
+    <article class="item i1"><h3>Valuing the Past</h3><p>Knowing about difficult times helps us enjoy life today.</p></article>
+    <article class="item i2"><h3>Keeping Tradition Alive</h3><p>Keeping our community spirit for the next generations.</p></article>
+  </section>
+
+  <!-- 10. Cảm ơn -->
+  <section class="slide s10" id="slide10">
+    <img class="boat" src="assets/s10-boat.png" alt="">
+    <h1>THANK YOU<br>FOR LISTENING!</h1>
+    <hr class="rule">
+    <h2>Q&amp;A Session</h2>
+    <p>We hope you enjoyed our journey back to the past.</p>
+  </section>
+
+</main>
+<script src="tape.js"></script>
+<script>
+  // Xem trên màn hình nhỏ: thu nhỏ slide cho vừa chiều ngang. Khi xuất ảnh (?render) thì giữ nguyên cỡ 1536x864.
+  if (!location.search.includes('render')) {
+    const fit = () => document.documentElement.style.setProperty('--zoom', Math.min(1, (innerWidth - 32) / 1536));
+    addEventListener('resize', fit); fit();
+  }
+</script>
+</body>
+</html>
