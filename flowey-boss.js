@@ -9,18 +9,20 @@
   const $ = (id) => document.getElementById(id);
   const A = (n) => 'assets/' + n;
   const rnd = (n) => Math.floor(Math.random() * n);
-  const SC = 0.8, OX = 256, OY = 44;                       // cảnh Omega (960x720) thu nhỏ 0.8, đặt ở giữa màn hình
+  const SC = 0.76, OX = 275, OY = 36;                      // cảnh Omega (960x720) thu nhỏ 0.76, đặt ở giữa màn hình
+  const HEART_S = [480, 548];                               // vị trí DUY NHẤT của trái tim (toạ độ cảnh), ngay dưới ngà Omega
+  const HX = OX + HEART_S[0] * SC, HY = OY + HEART_S[1] * SC;   // ... và trên màn hình
   const MAN = { rootL: [0, 0, 286, 213], armL: [0, 212, 313, 508], tusks: [412, 340, 137, 181], rootR: [675, 0, 285, 213], armR: [648, 212, 312, 508], tv: [392, 48, 178, 140] };
   const PART_FALL = [['rootL'], ['rootR'], ['armL'], ['armR', 'tusks']];   // thanh máu thứ k bị phá -> các bộ phận này rớt
   const NOPT = { 5: 4, 4: 5, 3: 7, 2: 8, 1: 10 };          // số đáp án theo số thanh máu còn lại của boss
-  const ATT = {                                             // đòn tấn công: clip, vị trí tim trong clip (toạ độ 960x720), giây trúng, độ dài
-    shuriken: { f: 'fb-shuriken', h: [276, 572], hit: 1.6, dur: 3.0 },
-    fire: { f: 'fb-fire', h: [245, 469], hit: 1.35, dur: 2.2 },
-    seeds: { f: 'fb-seeds', h: [646, 608], hit: 1.5, dur: 3.0 },
-    vines: { f: 'fb-vines', h: [402, 608], hit: 3.0, dur: 5.5 },
-    flowers: { f: 'fb-flowers', h: [475, 561], hit: 1.4, dur: 2.6 },
-    bombs: { f: 'fb-bombs', h: [396, 449], hit: 2.3, dur: 4.0, bomb: 1.75 },
-    trap: { f: 'fb-trap', h: [563, 620], hit: 1.8, dur: 3.2 }
+  const ATT = {                                             // đòn tấn công: clip, giây "trúng" = lúc đòn phủ lên chỗ trái tim đứng (đã đo từng khung hình), độ dài
+    shuriken: { f: 'fb-shuriken', hit: 1.1, dur: 3.0 },
+    fire: { f: 'fb-fire', hit: 1.4, dur: 2.2 },
+    seeds: { f: 'fb-seeds', hit: 1.9, dur: 3.0 },
+    vines: { f: 'fb-vines', hit: 0.6, dur: 5.5 },
+    flowers: { f: 'fb-flowers', hit: 2.1, dur: 2.6 },
+    bombs: { f: 'fb-bombs', hit: 2.7, dur: 4.0, bomb: 2.65 },
+    trap: { f: 'fb-trap', hit: 1.8, dur: 3.2 }
   };
   const SOUND = { slash: 'sfx-fb-slash.mp3', yowl: 'sfx-omega-yowl.mp3', alarm: 'sfx-omega-alarm.mp3', bomb: 'sfx-bomb.mp3', dmg: 'sfx-dmg.mp3', black: 'sfx-fb-black.mp3', start: 'sfx-fb-start.mp3', souls: 'sfx-omega-souls.mp3', evil: 'sfx-flo-evil.mp3' };
   const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
@@ -35,9 +37,12 @@
   #boss * { box-sizing: border-box; }
   #bsScene { position: absolute; left: ${OX}px; top: ${OY}px; width: 960px; height: 720px; transform: scale(${SC}); transform-origin: 0 0; }
   #bsClip { position: absolute; left: 0; top: 0; width: 960px; height: 720px; opacity: 0; transition: opacity .18s; background: #000; }
-  #bsBody { position: absolute; left: 0; top: 0; width: 960px; height: 720px; transition: opacity .18s; }
-  #bsBody img, #bsBody canvas, #bsPatch div, #bsDeb div { position: absolute; image-rendering: auto; }
-  #bsPatch { opacity: 0; } #bsPatch div { background: #000; display: none; }
+  #bsBody { position: absolute; left: 0; top: 0; width: 960px; height: 720px; transition: opacity .18s; background: #000; }
+  #bsTv, #bsPatch img, #bsDeb div, #bsDeb img { position: absolute; image-rendering: auto; }
+  #bsPatch { position: absolute; inset: 0; }
+  #bsPatch img { display: none; filter: brightness(0) drop-shadow(0 0 4px #000) drop-shadow(0 0 4px #000) drop-shadow(0 0 5px #000); }
+  #bsPatch img[data-p=tusks] { transform: scale(1.45, 1.1); transform-origin: 50% 30%; }   /* che đúng hình dạng bộ phận đã rớt (không che khối vuông) */
+  #bsTv { display: none; }
   #bsVig { position: absolute; inset: 0; box-shadow: inset 0 0 55px 32px #000; pointer-events: none; }
   #bsTv { image-rendering: pixelated !important; }
   #bsDeb { position: absolute; inset: 0; pointer-events: none; }
@@ -62,7 +67,7 @@
   @keyframes bsArm { 50% { transform: translateY(-3px) } }
   #bsLeg { position: absolute; left: 14px; top: 96px; width: 226px; font: 9px/1.9 'Press Start 2P', monospace; color: rgba(255,255,255,.5); opacity: 0; transition: opacity .6s; }
   /* khung câu hỏi: gỗ + rễ cây */
-  #bsPanel { position: absolute; left: 150px; right: 150px; top: 462px; bottom: 10px; padding: 8px 22px 8px; background: linear-gradient(180deg, #1c1208 0%, #120b05 100%); border: 7px solid #5a3b1d; box-shadow: 0 0 0 4px #000, inset 0 0 40px rgba(0,0,0,.8), 0 0 30px rgba(20,60,10,.35); display: none; pointer-events: auto; transform-origin: 50% 100%; }
+  #bsPanel { position: absolute; left: 150px; right: 150px; top: 474px; bottom: 6px; padding: 6px 22px 6px; background: linear-gradient(180deg, #1c1208 0%, #120b05 100%); border: 7px solid #5a3b1d; box-shadow: 0 0 0 4px #000, inset 0 0 40px rgba(0,0,0,.8), 0 0 30px rgba(20,60,10,.35); display: none; pointer-events: auto; transform-origin: 50% 100%; }
   #bsPanel.in { animation: bsPin .3s steps(4); } @keyframes bsPin { from { transform: translateY(60px); opacity: 0 } to { transform: none; opacity: 1 } }
   #bsPanel.out { animation: bsPout .25s steps(3) forwards; } @keyframes bsPout { to { transform: translateY(80px); opacity: 0 } }
   #bsQ { position: relative; z-index: 2; font: 14px/1.5 'Press Start 2P', monospace; color: #f2e8d0; margin-bottom: 6px; text-shadow: 2px 2px 0 #000; height: 24px; overflow: hidden; white-space: nowrap; }
@@ -76,11 +81,11 @@
   #bsSay { position: absolute; left: 22px; right: 22px; bottom: 8px; font: 10px 'Press Start 2P', monospace; color: #ff8a8a; text-align: center; display: none; }
   #bsRoots { position: absolute; inset: -34px -60px -10px -60px; width: calc(100% + 120px); height: calc(100% + 44px); pointer-events: none; z-index: 1; }
   #bsSide { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s; }
-  /* hộp chiến đấu (kiểu cảnh Undyne) */
-  #bsBox { position: absolute; width: 170px; height: 170px; border: 6px solid #fff; background: rgba(0,0,0,.25); display: none; transform: translate(-50%, -50%); }
-  #bsBox.open { animation: bxo .22s steps(4); } @keyframes bxo { from { transform: translate(-50%, -50%) scale(.15, .15) } to { transform: translate(-50%, -50%) scale(1, 1) } }
-  #bsBox canvas { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; image-rendering: pixelated; }
-  #bsBox.hurt { animation: bxh .4s steps(1); } @keyframes bxh { 0% { transform: translate(-46%, -50%) } 25% { transform: translate(-54%, -48%) } 50% { transform: translate(-48%, -53%) } 75% { transform: translate(-52%, -50%) } 100% { transform: translate(-50%, -50%) } }
+  /* trái tim người chơi: đứng yên một chỗ, không khung */
+  #bsHeart { position: absolute; left: 640px; top: 360px; width: 32px; height: 32px; margin: -16px 0 0 -16px; image-rendering: pixelated; display: none; z-index: 6; transition: left 1.2s ease-in-out, top 1.2s ease-in-out; filter: drop-shadow(0 0 8px rgba(255,30,30,.9)); }
+  #bsHeart canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  #bsHeart.beat canvas { animation: hbeat 1s ease-in-out infinite; } @keyframes hbeat { 50% { transform: scale(1.14) } }
+  .hshard { position: absolute; width: 9px; height: 9px; background: #ff1a1a; z-index: 7; pointer-events: none; }
   #bsFx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   #bsFx .ft { position: absolute; font: 22px 'Press Start 2P', monospace; text-shadow: 3px 3px 0 #000; transform: translate(-50%, 0); animation: ftUp 1s ease-out forwards; white-space: nowrap; }
   @keyframes ftUp { 0% { opacity: 0; margin-top: 10px } 15% { opacity: 1 } 100% { opacity: 0; margin-top: -70px } }
@@ -129,10 +134,9 @@
     const parts = ['rootL', 'rootR', 'armL', 'armR', 'tusks'];
     b.innerHTML =
       '<div id="bsSide"></div>' +
-      '<div id="bsScene"><video id="bsClip" muted playsinline preload="auto"></video><div id="bsPatch"></div>' +
-      '<div id="bsBody"><img src="' + A('fb-rest.png') + '" style="left:0;top:0;width:960px;height:720px" alt="">' +
-      parts.map((p) => '<img data-p="' + p + '" src="' + A('fb-part-' + p + '.png') + '" style="left:' + MAN[p][0] + 'px;top:' + MAN[p][1] + 'px;width:' + MAN[p][2] + 'px;height:' + MAN[p][3] + 'px" alt="">').join('') +
-      '<canvas id="bsTv" width="178" height="140" style="left:' + MAN.tv[0] + 'px;top:' + MAN.tv[1] + 'px;width:178px;height:140px"></canvas></div>' +
+      '<div id="bsScene"><video id="bsBody" loop muted playsinline preload="auto" poster="' + A('fb-idle-poster.jpg') + '"></video><video id="bsClip" muted playsinline preload="auto"></video>' +
+      '<div id="bsPatch">' + parts.map((p) => '<img data-p="' + p + '" src="' + A('fb-part-' + p + '.png') + '" style="left:' + MAN[p][0] + 'px;top:' + MAN[p][1] + 'px;width:' + MAN[p][2] + 'px;height:' + MAN[p][3] + 'px" alt="">').join('') + '</div>' +
+      '<canvas id="bsTv" width="178" height="140" style="left:' + MAN.tv[0] + 'px;top:' + MAN.tv[1] + 'px;width:178px;height:140px"></canvas>' +
       '<div id="bsVig"></div><div id="bsDeb"></div></div>' +
       '<div id="bsHp"><div class="nm">OMEGA FLOWEY</div><div class="segs">' + '<div class="seg"><i></i></div>'.repeat(5) + '</div></div>' +
       '<div id="bsLeg">RIGHT ANSWER<br>= HIT OMEGA<br><br>WRONG ANSWER<br>= HE HITS YOU<br><br>KEYS: A-J ANSWER<br>1 SHIELD, 2 SWORD</div>' +
@@ -140,7 +144,7 @@
       '<button class="bsItem" id="bsShield" type="button">' + SHIELD_SVG + '<span><b>[1] SHIELD</b>+1 HP</span></button>' +
       '<button class="bsItem" id="bsSword" type="button">' + SWORD_SVG().replace('width="30" height="90"', 'width="22" height="44"') + '<span><b>[2] SWORD</b>X2 DAMAGE</span></button></div>' +
       '<div id="bsPanel"><div id="bsQ"></div><div id="bsOpts"></div><div id="bsSay"></div><div id="bsRoots">' + rootsSvg(980, 270, 7) + '</div></div>' +
-      '<div id="bsBox"><canvas width="21" height="21"></canvas></div>' +
+      '<div id="bsHeart"><canvas width="21" height="21"></canvas></div>' +
       '<div id="bsFx"></div><div id="bsRed"></div><div id="bsFlash"></div>' +
       '<div id="bsAsk"><div class="t" id="bsAskT"></div><div class="row"><button id="bsYes" type="button"></button><button id="bsNo" type="button"></button></div></div>';
     api.stage.appendChild(b);
@@ -149,6 +153,7 @@
     $('bsSide').style.mixBlendMode = 'normal';
     $('bsSide').style.maskImage = $('bsSide').style.webkitMaskImage = 'linear-gradient(90deg, #000 0, #000 19%, transparent 26%, transparent 74%, #000 81%, #000 100%)';
     const cv = $('bsTv'); cv.getContext('2d').imageSmoothingEnabled = false;
+    const hc = $('bsHeart').querySelector('canvas').getContext('2d'); hc.fillStyle = '#ff1a1a'; HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') hc.fillRect(x * 3, y * 3, 3, 3); }));
   }
 
   // ---------- màn hình TV của Omega ----------
@@ -157,6 +162,8 @@
   function tv(kind) {
     R.tvMode = kind; clearInterval(R.tvT);
     const cv = $('bsTv'), g = cv.getContext('2d');
+    cv.style.display = (kind === 'smile' || kind === 'blotch') ? 'none' : 'block';
+    if (kind === 'smile' || kind === 'blotch') return;
     const noise = () => { const d = g.createImageData(178, 140); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < .5 ? 20 + rnd(60) : 150 + rnd(100); d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); };
     if (kind === 'static' || kind === 'dead') {
       noise(); R.tvT = setInterval(() => { noise(); if (kind === 'dead') { g.strokeStyle = '#000'; g.lineWidth = 4; g.beginPath(); g.moveTo(40, 0); g.lineTo(80, 60); g.lineTo(60, 90); g.lineTo(110, 140); g.moveTo(80, 60); g.lineTo(150, 40); g.stroke(); } }, 70);
@@ -170,7 +177,7 @@
   // ---------- video / âm thanh ----------
   function warm(api) {
     if (warmP) return warmP;
-    const names = ['fb-appear', 'fb-shuriken', 'fb-fire', 'fb-seeds', 'fb-vines', 'fb-flowers', 'fb-bombs', 'fb-trap', 'fb-finale'];
+    const names = ['fb-idle', 'fb-appear', 'fb-shuriken', 'fb-fire', 'fb-seeds', 'fb-vines', 'fb-flowers', 'fb-bombs', 'fb-trap', 'fb-finale'];
     warmP = Promise.all(names.map((n) => fetch(A(n + '.mp4')).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     ['fb-rest', 'fb-part-rootL', 'fb-part-rootR', 'fb-part-armL', 'fb-part-armR', 'fb-part-tusks'].forEach((n) => { const i = new Image(); i.src = A(n + '.png'); });
     return warmP;
@@ -189,14 +196,15 @@
     await new Promise((res) => { let done = false; const f = () => { if (!done) { done = true; res(); } }; v.oncanplay = f; setTimeout(f, 1800); try { v.load(); } catch (e) {} });
     R.api.chk(R.t);
     const ev = (o && o.at ? o.at.slice() : []).sort((a, b) => a[0] - b[0]);
-    $('bsPatch').style.opacity = '1'; v.style.opacity = '1'; await R.api.sleep(140); body.style.opacity = '0';
+    $('bsPatch').style.display = (o && o.noPatch) ? 'none' : ''; const tvv = $('bsTv'); tvv.style.visibility = 'hidden';
+    v.style.opacity = '1'; await R.api.sleep(140); body.style.opacity = '0';
     const done = new Promise((res) => { v.onended = res; R.skip = res; });
     try { await v.play(); } catch (e) { /* tự phát bị chặn: coi như đã xem */ }
     const tick = () => { if (!R || v.ended) return; while (ev.length && v.currentTime >= ev[0][0]) { try { ev.shift()[1](); } catch (e) {} } R.raf = requestAnimationFrame(tick); };
     R.raf = requestAnimationFrame(tick);
     await Promise.race([done, R.api.sleep(((o && o.max) || 30) * 1000)]);
     cancelAnimationFrame(R.raf); ev.forEach((e) => { try { e[1](); } catch (er) {} });
-    R.skip = null; body.style.opacity = '1'; await R.api.sleep(60); v.style.opacity = '0'; $('bsPatch').style.opacity = '0'; try { v.pause(); } catch (e) {} R.api.chk(R.t);
+    R.skip = null; body.style.opacity = '1'; tvv.style.visibility = ''; await R.api.sleep(60); v.style.opacity = '0'; try { v.pause(); } catch (e) {} R.api.chk(R.t);
   }
 
   // ---------- hiệu ứng ----------
@@ -230,19 +238,32 @@
     }
   }
   function dropPart(name) {
-    const img = document.querySelector('#bsBody img[data-p="' + name + '"]'); if (!img || R.fallen[name]) return;
+    if (R.fallen[name]) return;
     R.fallen[name] = 1;
-    const dir = name.endsWith('R') ? 1 : -1;
-    const clone = img.cloneNode(); clone.removeAttribute('data-p'); $('bsDeb').appendChild(clone); img.style.visibility = 'hidden';
+    const dir = name.endsWith('R') ? 1 : -1, m = MAN[name];
+    const clone = document.createElement('img'); clone.src = A('fb-part-' + name + '.png'); clone.style.cssText = 'left:' + m[0] + 'px;top:' + m[1] + 'px;width:' + m[2] + 'px;height:' + m[3] + 'px'; $('bsDeb').appendChild(clone);
     const p = $('bsPatch').querySelector('[data-p="' + name + '"]'); if (p) p.style.display = 'block';
     clone.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(' + dir * 16 + 'px,-14px) rotate(' + dir * 5 + 'deg)', opacity: 1, offset: .12 }, { transform: 'translate(' + dir * (60 + rnd(60)) + 'px,820px) rotate(' + dir * (50 + rnd(60)) + 'deg)', opacity: .9 }], { duration: 1500, easing: 'cubic-bezier(.4,0,.9,.7)' }).onfinish = () => clone.remove();
     shake(380, 7);
   }
   function resetParts() {
     R.fallen = {};
-    document.querySelectorAll('#bsBody img[data-p]').forEach((i) => { i.style.visibility = 'visible'; });
-    document.querySelectorAll('#bsPatch div').forEach((d) => { d.style.display = 'none'; });
+    document.querySelectorAll('#bsPatch img').forEach((d) => { d.style.display = 'none'; });
+    $('bsPatch').style.display = '';
     $('bsDeb').innerHTML = '';
+  }
+  // ---------- trái tim: một chỗ duy nhất, không khung ----------
+  function heartShow(x, y) { const h = $('bsHeart'); h.style.transition = 'none'; h.style.left = x + 'px'; h.style.top = y + 'px'; h.style.display = 'block'; h.style.opacity = '1'; h.classList.add('beat'); h.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.7)', offset: .55 }, { transform: 'scale(1)' }], { duration: 420, easing: 'steps(5)' }); void h.offsetWidth; h.style.transition = ''; }
+  function heartMove(x, y) { const h = $('bsHeart'); h.style.left = x + 'px'; h.style.top = y + 'px'; }
+  function heartHide() { const h = $('bsHeart'); if (h) { h.style.display = 'none'; h.classList.remove('beat'); } }
+  function heartHit() { const c = $('bsHeart').querySelector('canvas'); c.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'steps(1)' }); }
+  function heartBreak() {                                   // hết máu: trái tim vỡ thành mảnh
+    const h = $('bsHeart'), st = $('boss'); h.style.display = 'none';
+    for (let i = 0; i < 8; i++) {
+      const d = document.createElement('div'); d.className = 'hshard'; d.style.left = HX + 'px'; d.style.top = HY + 'px'; st.appendChild(d);
+      const a = Math.PI * 2 * i / 8 + Math.random() * .5, r = 90 + rnd(120);
+      d.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * r + 'px,' + (Math.sin(a) * r + 200) + 'px) rotate(' + rnd(360) + 'deg)', opacity: 0 }], { duration: 1100 + rnd(400), easing: 'cubic-bezier(.2,.6,.6,1)' }).onfinish = () => d.remove();
+    }
   }
   function slashFx() {                                      // chém vừa đủ vào mặt Omega
     const fx = $('bsFx'), c = OMEGA_C;
@@ -312,24 +333,21 @@
     const k = R.abag.pop(); R.lastA = k; return k;
   }
   async function attackSeq(name) {
-    const at = ATT[name], box = $('bsBox'), api = R.api;
-    // 1) cảnh báo: màn hình TV hiện WARNING + còi alarm + viền đỏ
+    const at = ATT[name], api = R.api;
+    // 1) cảnh báo: màn hình TV hiện WARNING + còi alarm + viền đỏ; tim đập mạnh
     tv('warn'); const al = S('alarm', 1, .9); $('bsRed').animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .2 }, { opacity: 1 }, { opacity: 0 }], { duration: 1300 });
+    $('bsHeart').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, iterations: 4 });
     await api.sleep(1250); stopSrc(al, 80); api.chk(R.t);
-    // 2) hộp chiến đấu mở quanh trái tim (đứng yên)
-    const hx = Math.max(200, Math.min(1080, OX + at.h[0] * SC)), hy = Math.max(200, Math.min(580, OY + at.h[1] * SC));
-    box.style.left = hx + 'px'; box.style.top = hy + 'px'; box.style.display = 'block'; box.classList.remove('hurt'); box.classList.add('open');
-    const hc = box.querySelector('canvas'), g = hc.getContext('2d'); g.clearRect(0, 0, 21, 21); g.fillStyle = '#ff1a1a'; HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') g.fillRect(x * 3, y * 3, 3, 3); }));
-    S('start', 1, .8); await api.sleep(420); tv('blotch');
-    // 3) clip đòn tấn công; đến giây "trúng" thì tim bị đánh
+    S('start', 1, .8); await api.sleep(250); tv('smile');
+    // 2) clip đòn tấn công; đến giây "trúng" (lúc đòn phủ lên chỗ tim) thì tim bị đánh
     const hurt = () => {
-      S('dmg'); R.php = Math.max(0, R.php - 1); drawHearts(); box.classList.remove('open'); box.classList.add('hurt'); shake(340, 7);
-      hc.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'steps(1)' });
-      floatText('-1', hx, hy - 50, '#ff4455', 26); flash(.25, 200);
+      S('dmg'); R.php = Math.max(0, R.php - 1); drawHearts(); heartHit(); shake(340, 7);
+      floatText('-1', HX, HY - 50, '#ff4455', 26); flash(.25, 200);
+      if (R.php <= 0) setTimeout(heartBreak, 380);
     };
     const ev = [[at.hit, hurt]]; if (at.bomb) ev.push([at.bomb, () => { S('bomb', 1, .9); shake(300, 6); }]);
     await playClip(at.f, { at: ev, max: at.dur + 3 });
-    box.style.display = 'none'; box.classList.remove('open', 'hurt'); await api.sleep(200); api.chk(R.t);
+    await api.sleep(200); api.chk(R.t);
   }
 
   // ---------- thoại ----------
@@ -347,13 +365,14 @@
     const api = R.api;
     R.bars = 5; R.php = hp0; R.phpMax = hp0; R.shieldUsed = R.swordUsed = R.armed = false; R.busy = false; R.ready = false; resetParts();
     $('bsPanel').style.display = 'none'; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; setBars(0);
-    drawHearts(); updItems(); tv('smile');
+    drawHearts(); updItems(); tv('smile'); heartHide();
+    { const iv = $('bsBody'); if (blobs['fb-idle'] && iv.dataset.src !== 'idle') { iv.src = blobs['fb-idle']; iv.dataset.src = 'idle'; } else if (!iv.dataset.src) { iv.src = A('fb-idle.mp4'); iv.dataset.src = 'idle'; } iv.play().catch(() => {}); }
     if (first) {
       // màn đen + âm thanh, rồi Omega hiện ra (cảnh lấy từ video)
       $('bsScene').style.opacity = '1'; $('bsBody').style.opacity = '0'; $('bsClip').style.opacity = '0';
-      const bl = S('black', 1, 1); await api.sleep(6500); api.chk(R.t);
+      const bl = S('black', 1, 1); heartShow(640, 360); await api.sleep(6500); api.chk(R.t);       // tiếng cười form 3: trái tim đỏ hiện giữa màn đen
       R.api.musicStop(0); R.music = null; await api.fadeIn(450);
-      await playClip('fb-appear', { at: [[6.6, () => { R.music = api.musicPlay('omega', .55, true); }]], max: 14 });
+      await playClip('fb-appear', { at: [[5.6, () => heartMove(HX, HY)], [6.6, () => { R.music = api.musicPlay('omega', .55, true); }]], max: 14 });   // Omega hiện ra -> tim nhích xuống chỗ đứng
       tv('smile'); $('bsSide').style.opacity = '1';
       await api.sleep(300);
       await talk('omega', 'Heh... heh heh heh...');
@@ -365,10 +384,10 @@
       await talk('q', 'Break all 5 of his health bars to win 5 candies. If you lose, you keep 1 candy per bar you broke. Candy only shows up when the fight ends.');
       await talk('q', 'Good luck!');
     } else {
-      $('bsBody').style.opacity = '1'; tv('red');
+      $('bsBody').style.opacity = '1'; tv('red'); heartShow(HX, HY);
       await talk('omega', 'Back for more? Hee hee hee... I will not go easy this time!');
     }
-    tv('blotch');
+    tv('smile'); if ($('bsHeart').style.display === 'none') heartShow(HX, HY);
     $('bsHp').style.opacity = '1'; $('bsPl').style.opacity = '1'; $('bsLeg').style.opacity = '1';
     for (let i = 1; i <= 5; i++) { await api.sleep(170); setBars(i); S('slash', 1.6 + i * .1, .4); }
     await api.sleep(500); api.chk(R.t);
@@ -396,12 +415,14 @@
     }
   }
 
-  async function finale() {                                 // Omega bay màu
-    const api = R.api; api.musicStop(1.2); R.music = null;
+  async function finale() {                                 // Omega bay màu (clip chạy nguyên vẹn, không che gì)
+    const api = R.api; api.musicStop(1.2); R.music = null; heartHide();
     $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0';
     tv('dead'); S('yowl', .8, 1); S('alarm', 1, .6); shake(600, 10); await api.sleep(900); api.chk(R.t);
+    $('bsFlash').style.opacity = '1'; await api.sleep(220); resetParts(); $('bsPatch').style.display = 'none'; tv('smile'); $('bsDeb').innerHTML = '';   // cảnh chết dùng nguyên video: các bộ phận hiện lại sau tia chớp
     S('souls', 1, 1);
-    await playClip('fb-finale', { max: 24 });
+    const fl = $('bsFlash'); fl.style.transition = 'opacity .3s'; fl.style.opacity = '0'; setTimeout(() => { fl.style.transition = ''; }, 400);
+    await playClip('fb-finale', { max: 24, noPatch: true });
     $('bsFlash').style.opacity = '1'; await api.sleep(500); $('bsFlash').style.opacity = '0';
     $('bsScene').style.opacity = '0'; $('bsSide').style.opacity = '0';
   }
@@ -410,8 +431,6 @@
   async function run(api) {
     R = { api, t: api.t, snd: null, bag: [], abag: [], fallen: {}, tvMode: 'smile', music: null };
     build(api); loadImgs();
-    document.querySelectorAll('#bsPatch div').forEach((d) => d.remove());
-    ['rootL', 'rootR', 'armL', 'armR', 'tusks'].forEach((p) => { const d = document.createElement('div'); d.dataset.p = p; d.style.cssText = 'left:' + MAN[p][0] + 'px;top:' + MAN[p][1] + 'px;width:' + MAN[p][2] + 'px;height:' + MAN[p][3] + 'px'; $('bsPatch').appendChild(d); });
     await Promise.all([loadSounds(api), warm(api)]);
     api.chk(R.t);
     api.stage.classList.remove('flo', 'evil'); api.stage.classList.add('boss'); $('boss').style.display = 'block'; $('bsScene').style.opacity = '1';
@@ -422,7 +441,7 @@
     // thua lần 1
     api.musicStop(1); R.music = null;
     let broke = 5 - R.bars; total = broke;
-    $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; tv('red');
+    $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; tv('red'); heartHide();
     await talk('omega', 'Hee hee hee... Too easy!');
     await talk('q', 'You lost... but you broke ' + broke + (broke === 1 ? ' bar' : ' bars') + ', so that is ' + broke + (broke === 1 ? ' candy.' : ' candies.'));
     const cost = total > 0 ? ' and lose 1 candy' : '';
@@ -433,7 +452,7 @@
     R.music = api.musicPlay('omega', .55, true);
     r = await fight(false, 2);
     if (r === 'win') { await finale(); return { outcome: 'win', candy: Math.min(5, total + 5), retried: true, broke: 5 }; }
-    api.musicStop(1); R.music = null;
+    api.musicStop(1); R.music = null; heartHide();
     broke = 5 - R.bars; total = Math.min(5, total + broke);
     tv('red'); await talk('omega', 'Pathetic! Hee hee hee... heh heh heh!');
     return { outcome: 'lose', candy: total, retried: true, broke };
@@ -441,7 +460,7 @@
 
   function cleanup() {
     try { if (R) { clearInterval(R.tvT); cancelAnimationFrame(R.raf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
-    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; $('bsBox').style.display = 'none'; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
+    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; heartHide(); try { $('bsBody').pause(); } catch (e) {} $('bsPatch').style.display = ''; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
     try { if (R && R.api) R.api.musicStop(0); } catch (e) {}
     R = null;
   }
