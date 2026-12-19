@@ -12,7 +12,7 @@
   const SC = 0.76, OX = 275, OY = 36;                      // cảnh Omega (960x720) thu nhỏ 0.76, đặt ở giữa màn hình
   const HEART_S = [480, 548];                               // vị trí DUY NHẤT của trái tim (toạ độ cảnh), ngay dưới ngà Omega
   const HX = OX + HEART_S[0] * SC, HY = OY + HEART_S[1] * SC;   // ... và trên màn hình
-  const MAN = { rootL: [0, 0, 286, 213], armL: [0, 212, 313, 508], tusks: [412, 340, 137, 181], rootR: [675, 0, 285, 213], armR: [648, 212, 312, 508], tv: [392, 48, 178, 140] };
+  const MAN = { rootL: [3, 4, 264, 171], rootR: [684, 4, 267, 171], armL: [3, 175, 295, 538], armR: [662, 175, 290, 541], tusks: [385, 345, 191, 163], tv: [392, 48, 178, 140] };   // khung bao của từng bộ phận (đã tách đúng hình bằng nhãn điểm ảnh)
   const PART_FALL = [['rootL'], ['rootR'], ['armL'], ['armR', 'tusks']];   // thanh máu thứ k bị phá -> các bộ phận này rớt
   const NOPT = { 5: 4, 4: 5, 3: 7, 2: 8, 1: 10 };          // số đáp án theo số thanh máu còn lại của boss
   const ATT = {                                             // đòn tấn công: clip, giây "trúng" = lúc đòn phủ lên chỗ trái tim đứng (đã đo từng khung hình), độ dài
@@ -38,10 +38,12 @@
   #bsScene { position: absolute; left: ${OX}px; top: ${OY}px; width: 960px; height: 720px; transform: scale(${SC}); transform-origin: 0 0; }
   #bsClip { position: absolute; left: 0; top: 0; width: 960px; height: 720px; opacity: 0; transition: opacity .18s; background: #000; }
   #bsBody { position: absolute; left: 0; top: 0; width: 960px; height: 720px; transition: opacity .18s; background: #000; }
+  #bsGL { position: absolute; left: 0; top: 0; width: 960px; height: 720px; display: none; background: #000; transition: opacity .18s; }
+  #bsScene.gl #bsGL { display: block; } #bsScene.gl #bsBody, #bsScene.gl #bsClip { visibility: hidden; } #bsScene.gl #bsPatch { display: none !important; }
   #bsTv, #bsPatch img, #bsDeb div, #bsDeb img { position: absolute; image-rendering: auto; }
   #bsPatch { position: absolute; inset: 0; }
   #bsPatch img { display: none; filter: brightness(0) drop-shadow(0 0 4px #000) drop-shadow(0 0 4px #000) drop-shadow(0 0 5px #000); }
-  #bsPatch img[data-p=tusks] { transform: scale(1.45, 1.1); transform-origin: 50% 30%; }   /* che đúng hình dạng bộ phận đã rớt (không che khối vuông) */
+     /* che đúng hình dạng bộ phận đã rớt (không che khối vuông) */
   #bsTv { display: none; }
   #bsVig { position: absolute; inset: 0; box-shadow: inset 0 0 55px 32px #000; pointer-events: none; }
   #bsTv { image-rendering: pixelated !important; }
@@ -134,7 +136,7 @@
     const parts = ['rootL', 'rootR', 'armL', 'armR', 'tusks'];
     b.innerHTML =
       '<div id="bsSide"></div>' +
-      '<div id="bsScene"><video id="bsBody" loop muted playsinline preload="auto" poster="' + A('fb-idle-poster.jpg') + '"></video><video id="bsClip" muted playsinline preload="auto"></video>' +
+      '<div id="bsScene"><video id="bsBody" loop muted playsinline preload="auto" poster="' + A('fb-idle-poster.jpg') + '"></video><video id="bsClip" muted playsinline preload="auto"></video><canvas id="bsGL" width="960" height="720"></canvas>' +
       '<div id="bsPatch">' + parts.map((p) => '<img data-p="' + p + '" src="' + A('fb-part-' + p + '.png') + '" style="left:' + MAN[p][0] + 'px;top:' + MAN[p][1] + 'px;width:' + MAN[p][2] + 'px;height:' + MAN[p][3] + 'px" alt="">').join('') + '</div>' +
       '<canvas id="bsTv" width="178" height="140" style="left:' + MAN.tv[0] + 'px;top:' + MAN.tv[1] + 'px;width:178px;height:140px"></canvas>' +
       '<div id="bsVig"></div><div id="bsDeb"></div></div>' +
@@ -179,7 +181,7 @@
     if (warmP) return warmP;
     const names = ['fb-idle', 'fb-appear', 'fb-shuriken', 'fb-fire', 'fb-seeds', 'fb-vines', 'fb-flowers', 'fb-bombs', 'fb-trap', 'fb-finale'];
     warmP = Promise.all(names.map((n) => fetch(A(n + '.mp4')).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
-    ['fb-rest', 'fb-part-rootL', 'fb-part-rootR', 'fb-part-armL', 'fb-part-armR', 'fb-part-tusks'].forEach((n) => { const i = new Image(); i.src = A(n + '.png'); });
+    ['fb-rest', 'fb-env-min', 'fb-env-max', 'fb-label', 'fb-part-rootL', 'fb-part-rootR', 'fb-part-armL', 'fb-part-armR', 'fb-part-tusks'].forEach((n) => { const i = new Image(); i.src = A(n + '.png'); });
     return warmP;
   }
   async function loadSounds(api) {
@@ -190,6 +192,48 @@
   const S = (name, rate, vol) => { try { return R.snd && R.snd[name] ? R.api.sfxX(R.snd[name], rate, vol) : null; } catch (e) { return null; } };
   function stopSrc(src, ms) { try { if (src) src.stop(R.api.ctx().currentTime + (ms || 0) / 1000); } catch (e) {} }
 
+
+  // ---------- cắt bộ phận chính xác bằng WebGL ----------
+  // Mỗi khung hình video đi qua shader: điểm ảnh thuộc bộ phận ĐÃ RỚT và nằm trong "khoảng màu của thân Omega" (min/max từng điểm ảnh, đo trên video idle) thì tắt đen;
+  // điểm ảnh nằm ngoài khoảng đó là đòn tấn công -> giữ nguyên. Nhờ vậy không che nhầm thân hay đòn, và không sót tàn dư.
+  const GL = { ok: false, fl: [0, 0, 0, 0, 0, 0], active: null, raf: 0 };
+  const PART_ID = { rootL: 1, rootR: 2, armL: 3, armR: 4, tusks: 5 };
+  function initGL() {
+    if (GL.ok) return true;
+    try {
+      const cv = $('bsGL'), gl = cv.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false }); if (!gl) return false;
+      const mk = (t, src) => { const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); return sh; };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, mk(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D tv,tmn,tmx,tlb;uniform float fl[6];' +
+        'void main(){vec3 c=texture2D(tv,uv).rgb;float l=floor(texture2D(tlb,uv).r*255.+.5);float f=0.;' +
+        'for(int i=1;i<6;i++){if(abs(l-float(i))<.5)f=fl[i];}' +
+        'if(f>.5){vec3 a=texture2D(tmn,uv).rgb,b=texture2D(tmx,uv).rgb;vec3 d=max(a-c,c-b);float o=max(d.r,max(d.g,d.b));c*=smoothstep(.078,.157,o);}' +
+        'gl_FragColor=vec4(c,1.);}'));
+      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link'); gl.useProgram(pr);
+      const bf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const lp = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      const tex = (unit, filt) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt); return t; };
+      tex(0, gl.LINEAR); tex(1, gl.LINEAR); tex(2, gl.LINEAR); tex(3, gl.NEAREST);
+      ['tv', 'tmn', 'tmx', 'tlb'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(pr, n), i));
+      GL.gl = gl; GL.loc = gl.getUniformLocation(pr, 'fl[0]'); GL.ready = 0;
+      [['fb-env-min.png', 1], ['fb-env-max.png', 2], ['fb-label.png', 3]].forEach(([f, u]) => {
+        const im = new Image(); im.onload = () => { gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.activeTexture(gl.TEXTURE0 + u); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); GL.ready++; }; im.src = A(f);
+      });
+      GL.ok = true; return true;
+    } catch (e) { GL.ok = false; return false; }
+  }
+  function glLoop() {
+    GL.raf = requestAnimationFrame(glLoop);
+    const v = GL.active, gl = GL.gl; if (!GL.ok || !v || v.readyState < 2 || GL.ready < 3) return;
+    try {
+      gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+      gl.uniform1fv(GL.loc, GL.fl); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } catch (e) {}
+  }
+  const BODY = () => (GL.ok ? $('bsGL') : $('bsBody'));
+
   async function playClip(name, o) {                        // phát một clip lên cảnh Omega; o.at = [[giây, hàm]...]; trả về khi hết
     const v = $('bsClip'), body = $('bsBody');
     v.src = blobs[name] || A(name + '.mp4'); v.currentTime = 0; v.muted = true;
@@ -197,14 +241,14 @@
     R.api.chk(R.t);
     const ev = (o && o.at ? o.at.slice() : []).sort((a, b) => a[0] - b[0]);
     $('bsPatch').style.display = (o && o.noPatch) ? 'none' : ''; const tvv = $('bsTv'); tvv.style.visibility = 'hidden';
-    v.style.opacity = '1'; await R.api.sleep(140); body.style.opacity = '0';
     const done = new Promise((res) => { v.onended = res; R.skip = res; });
-    try { await v.play(); } catch (e) { /* tự phát bị chặn: coi như đã xem */ }
+    if (GL.ok) { BODY().style.opacity = '1'; try { await v.play(); } catch (e) {} GL.active = v; }
+    else { v.style.opacity = '1'; await R.api.sleep(140); body.style.opacity = '0'; try { await v.play(); } catch (e) { /* tự phát bị chặn: coi như đã xem */ } }
     const tick = () => { if (!R || v.ended) return; while (ev.length && v.currentTime >= ev[0][0]) { try { ev.shift()[1](); } catch (e) {} } R.raf = requestAnimationFrame(tick); };
     R.raf = requestAnimationFrame(tick);
     await Promise.race([done, R.api.sleep(((o && o.max) || 30) * 1000)]);
     cancelAnimationFrame(R.raf); ev.forEach((e) => { try { e[1](); } catch (er) {} });
-    R.skip = null; body.style.opacity = '1'; tvv.style.visibility = ''; await R.api.sleep(60); v.style.opacity = '0'; try { v.pause(); } catch (e) {} R.api.chk(R.t);
+    R.skip = null; if (GL.ok) GL.active = body; body.style.opacity = '1'; tvv.style.visibility = ''; await R.api.sleep(60); v.style.opacity = '0'; try { v.pause(); } catch (e) {} R.api.chk(R.t);
   }
 
   // ---------- hiệu ứng ----------
@@ -239,7 +283,7 @@
   }
   function dropPart(name) {
     if (R.fallen[name]) return;
-    R.fallen[name] = 1;
+    R.fallen[name] = 1; GL.fl[PART_ID[name]] = 1;
     const dir = name.endsWith('R') ? 1 : -1, m = MAN[name];
     const clone = document.createElement('img'); clone.src = A('fb-part-' + name + '.png'); clone.style.cssText = 'left:' + m[0] + 'px;top:' + m[1] + 'px;width:' + m[2] + 'px;height:' + m[3] + 'px'; $('bsDeb').appendChild(clone);
     const p = $('bsPatch').querySelector('[data-p="' + name + '"]'); if (p) p.style.display = 'block';
@@ -247,7 +291,7 @@
     shake(380, 7);
   }
   function resetParts() {
-    R.fallen = {};
+    R.fallen = {}; GL.fl = [0, 0, 0, 0, 0, 0];
     document.querySelectorAll('#bsPatch img').forEach((d) => { d.style.display = 'none'; });
     $('bsPatch').style.display = '';
     $('bsDeb').innerHTML = '';
@@ -321,7 +365,7 @@
     S('slash'); slashFx(); await R.api.sleep(150);
     S('yowl'); flash(.55, 260); shake(420, 9); tv('static');
     floatText('-' + dmg, OMEGA_C.x, OMEGA_C.y - 40, dmg > 1 ? '#ffe56a' : '#ffffff', dmg > 1 ? 36 : 28);
-    $('bsBody').animate([{ filter: 'brightness(2.4) saturate(.4)' }, { filter: 'none' }], { duration: 300 });
+    BODY().animate([{ filter: 'brightness(2.4) saturate(.4)' }, { filter: 'none' }], { duration: 300 });
     debris(7 + rnd(5)); setBars(R.bars);
     for (let k = before + 0; k > R.bars && k > 0; k--) { const idx = 5 - k; if (PART_FALL[idx]) PART_FALL[idx].forEach((p) => dropPart(p)); }
     await R.api.sleep(650); R.api.chk(R.t);
@@ -366,10 +410,10 @@
     R.bars = 5; R.php = hp0; R.phpMax = hp0; R.shieldUsed = R.swordUsed = R.armed = false; R.busy = false; R.ready = false; resetParts();
     $('bsPanel').style.display = 'none'; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; setBars(0);
     drawHearts(); updItems(); tv('smile'); heartHide();
-    { const iv = $('bsBody'); if (blobs['fb-idle'] && iv.dataset.src !== 'idle') { iv.src = blobs['fb-idle']; iv.dataset.src = 'idle'; } else if (!iv.dataset.src) { iv.src = A('fb-idle.mp4'); iv.dataset.src = 'idle'; } iv.play().catch(() => {}); }
+    { const iv = $('bsBody'); if (blobs['fb-idle'] && iv.dataset.src !== 'idle') { iv.src = blobs['fb-idle']; iv.dataset.src = 'idle'; } else if (!iv.dataset.src) { iv.src = A('fb-idle.mp4'); iv.dataset.src = 'idle'; } iv.play().catch(() => {}); if (initGL()) { $('bsScene').classList.add('gl'); GL.active = iv; cancelAnimationFrame(GL.raf); glLoop(); } }
     if (first) {
       // màn đen + âm thanh, rồi Omega hiện ra (cảnh lấy từ video)
-      $('bsScene').style.opacity = '1'; $('bsBody').style.opacity = '0'; $('bsClip').style.opacity = '0';
+      $('bsScene').style.opacity = '1'; BODY().style.opacity = '0'; $('bsClip').style.opacity = '0';
       const bl = S('black', 1, 1); heartShow(640, 360); await api.sleep(6500); api.chk(R.t);       // tiếng cười form 3: trái tim đỏ hiện giữa màn đen
       R.api.musicStop(0); R.music = null; await api.fadeIn(450);
       await playClip('fb-appear', { at: [[5.6, () => heartMove(HX, HY)], [6.6, () => { R.music = api.musicPlay('omega', .55, true); }]], max: 14 });   // Omega hiện ra -> tim nhích xuống chỗ đứng
@@ -384,7 +428,7 @@
       await talk('q', 'Break all 5 of his health bars to win 5 candies. If you lose, you keep 1 candy per bar you broke. Candy only shows up when the fight ends.');
       await talk('q', 'Good luck!');
     } else {
-      $('bsBody').style.opacity = '1'; tv('red'); heartShow(HX, HY);
+      BODY().style.opacity = '1'; tv('red'); heartShow(HX, HY);
       await talk('omega', 'Back for more? Hee hee hee... I will not go easy this time!');
     }
     tv('smile'); if ($('bsHeart').style.display === 'none') heartShow(HX, HY);
@@ -460,7 +504,7 @@
 
   function cleanup() {
     try { if (R) { clearInterval(R.tvT); cancelAnimationFrame(R.raf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
-    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; heartHide(); try { $('bsBody').pause(); } catch (e) {} $('bsPatch').style.display = ''; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
+    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; heartHide(); try { $('bsBody').pause(); } catch (e) {} cancelAnimationFrame(GL.raf); GL.active = null; $('bsGL').style.opacity = '1'; $('bsPatch').style.display = ''; $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
     try { if (R && R.api) R.api.musicStop(0); } catch (e) {}
     R = null;
   }
