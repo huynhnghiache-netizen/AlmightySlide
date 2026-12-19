@@ -261,8 +261,13 @@
   #xHead { position: absolute; left: 22px; top: 50%; width: 88px; height: 100px; margin-top: -50px; display: none; image-rendering: pixelated; }
   #xHead.q { align-items: center; justify-content: center; border: 5px solid var(--line); font: 52px 'Press Start 2P', monospace; color: #fff; background: #0a0a0a; }
   #xHead.tv { background: #000 url(assets/fb-tv-smile.png) center / 88px auto no-repeat; border: 4px solid #6b6b6b; }
-  #floEvil { position: absolute; left: 4px; top: 0; width: 330px; display: none; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(255, 30, 50, .75)); animation: evbob 1.4s ease-in-out infinite; }
+  #floEvil { position: absolute; left: 4px; top: 0; width: 330px; height: 355px; display: none; filter: drop-shadow(0 0 14px rgba(255, 30, 50, .75)); animation: evbob 1.4s ease-in-out infinite; }
+  #floEvil img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  #floEvil .st { clip-path: inset(61.3% 0 0 0); transform-origin: 48% 100%; animation: evstem 1.6s ease-in-out infinite; }
+  #floEvil .hd { clip-path: inset(0 0 38.2% 0); transform-origin: 47.6% 61.3%; animation: evhead 1.6s ease-in-out infinite; }
   @keyframes evbob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+  @keyframes evstem { 0%, 100% { transform: rotate(1.5deg) } 50% { transform: rotate(-1.5deg) } }
+  @keyframes evhead { 0% { transform: rotate(-9deg) } 34% { transform: rotate(9deg) } 56% { transform: rotate(-6deg) } 60% { transform: rotate(-10deg) translateY(4px) } 64% { transform: rotate(-3deg) translateY(-3px) } 68% { transform: rotate(-10deg) translateY(4px) } 72% { transform: rotate(-3deg) translateY(-3px) } 76% { transform: rotate(-9deg) translateY(2px) } 100% { transform: rotate(-9deg) } }
   #mergeFx { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
   #mergeFx canvas { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 10px currentColor); }
   #mergeFx .wh { position: absolute; inset: 0; background: #fff; opacity: 0; }
@@ -1033,7 +1038,7 @@
     const m = $('mergeFx'); if (m) m.remove(); xHead(null);
     const qa = $('qa'); if (qa) { qa.style.opacity = '1'; qa.style.transition = ''; }
   }
-  (function () { const w = $('floBigW'), im = document.createElement('img'); im.id = 'floEvil'; im.src = 'assets/flowey-evil.png'; im.alt = ''; im.draggable = false; w.appendChild(im); })();
+  (function () { const w = $('floBigW'), d = document.createElement('div'); d.id = 'floEvil'; ['st', 'hd'].forEach((k) => { const im = document.createElement('img'); im.className = k; im.src = 'assets/flowey-evil.png'; im.alt = ''; im.draggable = false; d.appendChild(im); }); w.appendChild(d); })();
   const bossBuf = {};
   function prefetchBoss() {
     if (!ctx) return;
@@ -1058,49 +1063,60 @@
     const B = window.QUIZ_DATA.BOSS, q = B[rnd(B.length)];
     return { t: q.t, q: q.q, o: [[q.a]].concat(q.x.slice(0, 7).map((v) => [v, 'That is not the answer. Check the calculation again.'])) };
   }
-  async function floEvilTurn(t) {                         // đầu câu 3: Flowey đổi sang bản mặt cười nham hiểm
+  async function floEvilTurn(t) {                         // xong câu 1: Flowey biến hình sang form 2 (mặt cười nham hiểm, đầu lắc lư)
     $('qa').style.display = 'none';
     const cv = $('floBig'), im = $('floEvil'); let on = false;
     for (let i = 0; i < 7; i++) { chk(t); on = !on; cv.style.display = on ? 'none' : ''; im.style.display = on ? 'block' : 'none'; $('floBigW').style.filter = on ? 'hue-rotate(300deg) contrast(1.6)' : ''; evilBlip(0.5 + Math.random() * 0.5); await sleep(80 + i * 25); }
     floEvil = true; cv.style.display = 'none'; im.style.display = 'block'; $('floBigW').style.filter = '';
     stage.classList.add('flo', 'evil'); setMusic(null); musicPlay('evil', 0.5, true);
     await sleep(900); chk(t);
-    showPanel('qa'); setX(true);
   }
   const SOULS = ['#27e8ff', '#ff8a1f', '#2a4dff', '#d23cff', '#2cff4a', '#ffee2a'];   // 6 linh hồn: kiên nhẫn, dũng cảm, chính trực, kiên trì, tốt bụng, công lý
-  async function floMerge(t) {                           // câu hỏi tan đi -> alarm -> 6 trái tim lần lượt hiện -> hợp nhất với Flowey -> biến mất
+  // âm thanh sfx-omega-souls.mp3 (3.84s): 6 tiếng tíc chính ở các mốc dưới (ms) = 6 trái tim lần lượt hiện; đoạn rung nhanh ~2.3-2.6s = lúc xoay
+  const SOUL_TICKS = [330, 610, 860, 1130, 1410, 1670];
+  async function floMerge(t) {                           // câu hỏi tan đi -> alarm -> 6 tim hiện theo từng tiếng tíc -> xoay -> Flowey bay lên cùng các tim -> hợp nhất -> biến mất
     musicStop(0.8);
     const qa = $('qa'); qa.style.transition = 'opacity .7s'; qa.style.opacity = '0'; await sleep(750); chk(t); qa.style.display = 'none'; qa.style.opacity = '1'; qa.style.transition = ''; setX(false);
     const W = $('floBigW'); W.style.transition = 'left 1s ease-in-out, top 1s ease-in-out'; W.style.left = '471px'; W.style.top = '210px';
-    const al = sfxX(bossBuf.alarm, 1, 0.9);
+    let al = sfxX(bossBuf.alarm, 1, 0.9);
     const fx = document.createElement('div'); fx.id = 'mergeFx'; stage.appendChild(fx);
     const red = document.createElement('div'); red.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 180px 60px rgba(255,0,20,.75);opacity:0'; fx.appendChild(red);
-    red.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .15 }, { opacity: 1 }, { opacity: .15 }, { opacity: 1 }, { opacity: 0 }], { duration: 3600 });
-    await sleep(1100); chk(t);
-    const cx = 640, cy = 372, hs = [];
+    red.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .15 }, { opacity: 1 }, { opacity: 0 }], { duration: 1500, fill: 'forwards' });
+    await sleep(1500); chk(t); stopSrc(al); al = null; W.style.transition = '';
+    const cx = 640, cy = 385, RX = 330, RY = 245, hs = [];
     for (let i = 0; i < 6; i++) {
       const c = document.createElement('canvas'), px = 6; c.width = 7 * px; c.height = 7 * px; const g = c.getContext('2d'); g.fillStyle = SOULS[i];
       ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') g.fillRect(x * px, y * px, px, px); }));
-      const ang = -Math.PI / 2 + i * Math.PI / 3, x = cx + Math.cos(ang) * 230 - 21, y = cy + Math.sin(ang) * 215 - 21;
-      c.style.cssText = 'left:' + x + 'px;top:' + y + 'px;color:' + SOULS[i] + ';width:42px;height:42px'; fx.appendChild(c); hs.push({ c, x, y });
-      c.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.6)', opacity: 1, offset: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, fill: 'forwards' });
-      sfxX(okBuf, 0.8 + i * 0.12, 0.6); await sleep(380); chk(t);
+      c.style.cssText = 'left:0;top:0;color:' + SOULS[i] + ';width:42px;height:42px;display:none'; fx.appendChild(c); hs.push({ c, a0: -Math.PI / 2 + i * Math.PI / 3 });
     }
-    await sleep(500); chk(t);
-    stopSrc(al);
-    sfxX(bossBuf.souls, 1, 1);
-    // cùng bay lên
-    const up = -150, fl = W.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + up + 'px)' }], { duration: 1300, easing: 'ease-in-out', fill: 'forwards' });
-    hs.forEach((h) => h.c.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(' + up + 'px) scale(1)' }], { duration: 1300, easing: 'ease-in-out', fill: 'forwards' }));
-    await sleep(1350); chk(t);
-    // hợp lại vào Flowey
-    const tx = 471 + 169 - 21, ty = 210 + 175 + up - 21;
-    hs.forEach((h) => h.c.animate([{ transform: 'translateY(' + up + 'px) scale(1)', opacity: 1 }, { transform: 'translate(' + (tx - h.x) + 'px,' + (ty - h.y) + 'px) scale(.3)', opacity: 1 }], { duration: 900, easing: 'ease-in', fill: 'forwards' }));
-    W.animate([{ transform: 'translateY(' + up + 'px) scale(1)', filter: 'brightness(1)' }, { transform: 'translateY(' + up + 'px) scale(1.25)', filter: 'brightness(3)' }], { duration: 900, easing: 'ease-in', fill: 'forwards' });
-    await sleep(950); chk(t);
+    const ease = (k) => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k), frame = () => new Promise((r) => requestAnimationFrame(r));
+    const UP = -120, T_SPIN = 1750, T_FULL = 2700, T_RISE = 2800, T_RISE_END = 3900, T_PULL = 4600, T_END = 5500;
+    let alOn = false, ang = 0, last = 0;
+    sfxX(bossBuf.souls, 1, 1);                          // phát đúng 1 lần, các tim bám theo mốc tíc
+    const S0 = performance.now();
+    for (;;) {
+      await frame(); chk(t);
+      const e = performance.now() - S0; if (e >= T_END) break;
+      const dt = Math.max(0, e - last) / 1000; last = e;
+      // tốc độ xoay: đứng yên lúc các tim hiện, tăng dần sau tiếng tíc cuối, nhanh hơn khi hợp nhất
+      const om = 6.2 * ease((e - T_SPIN) / (T_FULL - T_SPIN)) + 6 * ease((e - T_PULL) / (T_END - T_PULL)); ang += om * dt;
+      const rise = ease((e - T_RISE) / (T_RISE_END - T_RISE)), dy = UP * rise;
+      const rf = (1 - 0.28 * rise) * (1 - 0.96 * ease((e - T_PULL) / (T_END - T_PULL)) ** 1.6);
+      W.style.transform = 'translateY(' + dy + 'px)';
+      if (e >= T_RISE_END - 300 && e < T_PULL) W.style.filter = 'brightness(' + (1 + 0.35 * Math.sin(e / 70)) + ')';
+      if (e >= T_PULL) W.style.filter = 'brightness(' + (1 + 2 * ease((e - T_PULL) / (T_END - T_PULL))) + ')';
+      if (!alOn && e >= T_RISE) { alOn = true; al = sfxX(bossBuf.alarm, 1, 0.8); }
+      hs.forEach((h, i) => {
+        const te = e - SOUL_TICKS[i]; if (te < 0) return; h.c.style.display = 'block';
+        const k = Math.min(1, te / 280), sc = k < .5 ? 1.7 * (k / .5) : 1.7 - 0.7 * ((k - .5) / .5);
+        const A = h.a0 + ang, x = cx + Math.cos(A) * RX * rf - 21, y = cy + dy + Math.sin(A) * RY * rf - 21;
+        h.c.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + sc + ')'; h.c.style.opacity = Math.min(1, te / 90);
+      });
+    }
+    stopSrc(al); chk(t);
     const wh = document.createElement('div'); wh.className = 'wh'; fx.appendChild(wh);
     await wh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: 'forwards' }).finished.catch(() => {});
-    W.style.opacity = '0'; hs.forEach((h) => { h.c.style.display = 'none'; });
+    W.style.opacity = '0'; W.style.filter = ''; hs.forEach((h) => { h.c.style.display = 'none'; });
     await sleep(350); chk(t);
   }
   function stopSrc(s) { try { if (s) s.stop(); } catch (e) {} }
@@ -1120,10 +1136,15 @@
     showPanel('qa'); setX(true);
     const used = [];
     for (let i = 1; i <= 3; i++) {
-      let q; if (i === 3) { await floEvilTurn(t); q = floQ3(); } else { q = pickT(EASY, used); used.push(q.t); }
+      let q; if (i === 3) q = floQ3(); else { q = pickT(EASY, used); used.push(q.t); }
       const r = await ask(q, i === 3, t, 'QUESTION ' + i + ' / 3'); chk(t);
       await sleep(600); chk(t);
-      if (i < 3) { if (!r.ok) showWhy(r); await fglitch(t); }
+      if (i < 3) {
+        if (!r.ok) showWhy(r);
+        if (i === 1) await floEvilTurn(t);                // xong câu 1: biến hình form 2, các câu sau Flowey luôn ở form 2
+        await fglitch(t);
+        if (i === 1) { showPanel('qa'); setX(true); }
+      }
     }
     await floMerge(t);
     // màn đen -> OMEGA FLOWEY
