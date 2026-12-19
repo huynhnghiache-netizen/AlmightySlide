@@ -251,6 +251,21 @@
   @keyframes tfall { 0% { transform: none } 20% { transform: rotate(-6deg) translateX(-4px) } 100% { transform: translate(120px, 300px) rotate(80deg); opacity: 0 } }
   #papCdy { position: absolute; left: 270px; top: 380px; pointer-events: none; z-index: 5; }
   #papCdy canvas { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 6px #fff); }
+
+  /* ===== Flowey: nhân vật bí ẩn "?", mặt nham hiểm, cảnh hợp nhất, boss ===== */
+  #stage.qdark { background: #000 !important; }
+  #stage.qdark::after { display: none !important; }
+  #stage.qdark #floBigW, #stage.qdark #hud, #stage.qdark .ib, #stage.qdark .tip, #stage.qdark #deco, #stage.qdark #bX, #stage.qdark #qa { visibility: hidden; }
+  #stage.flo.evil { --bg1: #2c070b; --bg2: #000; --line: #ff7b7b; --acc: #ff3344; }
+  #stage.flo.evil::after { box-shadow: inset 0 0 170px 50px rgba(120, 0, 12, .7) !important; }
+  #xHead { position: absolute; left: 22px; top: 50%; width: 88px; height: 100px; margin-top: -50px; display: none; image-rendering: pixelated; }
+  #xHead.q { align-items: center; justify-content: center; border: 5px solid var(--line); font: 52px 'Press Start 2P', monospace; color: #fff; background: #0a0a0a; }
+  #xHead.tv { background: #000 url(assets/fb-tv-smile.png) center / 88px auto no-repeat; border: 4px solid #6b6b6b; }
+  #floEvil { position: absolute; left: 4px; top: 0; width: 330px; display: none; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(255, 30, 50, .75)); animation: evbob 1.4s ease-in-out infinite; }
+  @keyframes evbob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+  #mergeFx { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
+  #mergeFx canvas { position: absolute; image-rendering: pixelated; filter: drop-shadow(0 0 10px currentColor); }
+  #mergeFx .wh { position: absolute; inset: 0; background: #fff; opacity: 0; }
 </style>
 </head>
 <body>
@@ -292,12 +307,13 @@
   <div id="summary"></div>
   <button id="sX" aria-label="Back"><svg viewBox="0 0 8 8"><path d="M1 1l6 6M7 1L1 7" stroke="#f34" stroke-width="1.6" fill="none"/></svg></button>
 
-  <div id="dlg"><img id="dhead" src="assets/sans-head.png" alt="" draggable="false"><div id="pHead"></div><div id="fHead"></div><span class="who">SANS</span><span id="dtxt"></span><div id="dtrans"></div><span class="nxt">▼</span></div>
+  <div id="dlg"><img id="dhead" src="assets/sans-head.png" alt="" draggable="false"><div id="pHead"></div><div id="fHead"></div><div id="xHead"></div><span class="who">SANS</span><span id="dtxt"></span><div id="dtrans"></div><span class="nxt">▼</span></div>
   <div id="gust"></div>
   <div id="blk"></div>
 </div>
 
-<script src="quiz-data.js?v=20261217b"></script>
+<script src="quiz-data.js?v=20261217c"></script>
+<script src="flowey-boss.js?v=1"></script>
 <script>
 (function () {
   'use strict';
@@ -344,6 +360,7 @@
     if (floG) floG.gain.value = musicWant === 'flo' ? gm() * 0.5 : 0;
     if (papG) papG.gain.value = musicWant === 'pap' ? gm() * 0.5 : 0;
     if (megaEl) megaEl.volume = Math.max(0, Math.min(1, gm() * 0.4));
+    if (bossEl) bossEl.volume = Math.max(0, Math.min(1, gm() * bossVol));
   }
   function loadBuf(url) { return fetch(url).then((r) => r.arrayBuffer()).then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))); }
   function initAudio() {
@@ -357,6 +374,7 @@
       loadBuf('assets/sfx-wheel.mp3?v=2').then((b) => { wheelBuf = b; }).catch(() => {});
       loadBuf('assets/sfx-sans-talk.mp3').then((b) => { talkBuf = b; }).catch(() => {});
       loadBuf('assets/sfx-flowey-talk.mp3').then((b) => { floTalkBuf = b; }).catch(() => {});
+      loadBuf('assets/sfx-flo-evil.mp3').then((b) => { floEvilBuf = b; }).catch(() => {});
       loadBuf('assets/sfx-gaster-talk.mp3?v=2').then((b) => { gasTalkBuf = b; }).catch(() => {});
       loadBuf('assets/sfx-gaster-vanish.mp3?v=2').then((b) => { gasVanBuf = b; }).catch(() => {});
       loadBuf('assets/sfx-pap-talk.mp3?v=2').then((b) => { papTalkBuf = b; }).catch(() => {});
@@ -442,6 +460,7 @@
   function voiceChar(ch) {
     if (speaker === 'pap') { if (/[a-z0-9]/i.test(ch)) papBlip(); return; }
     if (speaker === 'flo') { if (/[a-z0-9]/i.test(ch)) floBlip(); return; }
+    if (speaker === 'omega') { if (/[a-z0-9]/i.test(ch)) evilBlip(0.42 + Math.random() * 0.16); return; }
     if (speaker === 'gas') { if (!/\s/.test(ch)) gasBlip(); return; }
     if (!ctx || !talkBuf || gv() === 0 || !/[a-z0-9]/i.test(ch)) return;
     voiceStop(); window.__voices = (window.__voices || 0) + 1;
@@ -573,7 +592,8 @@
     token++; typing = null; voiceStop(); hideDlg(); setX(false); hud(false); $('gust').style.opacity = 0; cancelAnimationFrame(wheelRaf); wheelStop(); setMusic(null);                    // màn chọn nhân vật: im lặng, chỉ có nhạc sau khi bấm vào Sans
     gasIdleStop(); $('sX').style.display = 'none'; papCleanup();
     candies = 0; gcandy = 0; pcandy = 0; save();                           // thoát ra phần chọn nhân vật: tổng kẹo của lượt chơi về 0 (trạng thái COMPLETED/LOST vẫn giữ)
-    stage.classList.remove('dark', 'gas', 'flo'); $('gasCv').style.display = 'none'; $('gasBig').style.opacity = '1';
+    try { if (window.FloBoss) FloBoss.cleanup(); } catch (e) {} musicStop(0); floResetEvil();
+    stage.classList.remove('dark', 'gas', 'flo', 'evil', 'qdark', 'boss'); $('gasCv').style.display = 'none'; $('gasBig').style.opacity = '1';
     showPanel('sel'); show('sel', 'sleep'); $('floBigW').style.display = 'none'; $('floPick').style.display = 'none'; $('fHead').style.display = 'none'; $('dhead').style.visibility = ''; floRefresh();
     setSpeaker('sans'); $('gasBig').style.display = 'none'; $('gasBig').classList.remove('van');
     [['stS', status], ['stG', gstatus], ['stP', pstatus]].forEach(([id, v]) => { const st = $(id); if (v === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else if (v === 'lost') { st.className = 'st lost'; st.textContent = 'LOST'; st.style.display = 'block'; } else st.style.display = 'none'; });
@@ -928,12 +948,12 @@
   $('cGas').addEventListener('click', onGasClick);
 
   // ===== nhân vật bí mật: FLOWEY (thẻ tàng hình; chỉ hiện khi trang chính tải xong mọi thứ VÀ bấm phím 4) =====
-  let fstatus = null, fcandy = 0, floOn = false;
+  let fstatus = null, fcandy = 0, floOn = false, floEvil = false, floEvilBuf = null, bossEl = null, bossVol = 0.5;
   try { fstatus = sessionStorage.getItem('flo95.status') || null; floOn = sessionStorage.getItem('flo95.on') === '1'; } catch (e) {}
   // giải mã sẵn các ảnh lớn (sheet Sans...) lúc rảnh để lần đầu hiện không bị đứng hình
   setTimeout(() => ['assets/sans-sleep.png?v=4', 'assets/sans-shake.png?v=4', 'assets/sans-shrug.png', 'assets/sans-smug.png', 'assets/sans-hurt.png'].forEach((u, i) => setTimeout(() => { const im = new Image(); im.src = u; if (im.decode) im.decode().catch(() => {}); }, i * 250)), 800);
   const floImg = new Image(); let floF = 0;
-  floImg.onload = () => { setInterval(() => { if (document.hidden) return; const big = $('floBigW').style.display !== 'none', card = floOn && $('sel').style.display === 'block'; if (!big && !card) return; floF = (floF + 1) % 12; const c = $(big ? 'floBig' : 'floSpr'), g = c.getContext('2d'); g.clearRect(0, 0, 260, 270); g.drawImage(floImg, (floF % 4) * 260, Math.floor(floF / 4) * 270, 260, 270, 0, 0, 260, 270); }, 100); };
+  floImg.onload = () => { setInterval(() => { if (document.hidden || floEvil) return; const big = $('floBigW').style.display !== 'none', card = floOn && $('sel').style.display === 'block'; if (!big && !card) return; floF = (floF + 1) % 12; const c = $(big ? 'floBig' : 'floSpr'), g = c.getContext('2d'); g.clearRect(0, 0, 260, 270); g.drawImage(floImg, (floF % 4) * 260, Math.floor(floF / 4) * 270, 260, 270, 0, 0, 260, 270); }, 100); };
   floImg.src = 'assets/flowey-idle2.png?v=1';
   let fhT = 0, fhF = 0;
   function floBlip() {
@@ -944,7 +964,7 @@
   const flowReady = () => { try { return !!(window.parent !== window && window.parent.__quizReady); } catch (e) { return false; } };   // trang chính đã tải xong HẾT
   function floRefresh() {
     $('cFlo').style.display = floOn ? 'block' : 'none'; $('selRow').style.gap = floOn ? '36px' : '60px';
-    const st = $('stF'); if (fstatus === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else st.style.display = 'none';
+    const st = $('stF'); if (fstatus === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else if (fstatus === 'lost') { st.className = 'st lost'; st.textContent = 'LOST'; st.style.display = 'block'; } else st.style.display = 'none';
   }
   floRefresh();
   function floTap() {
@@ -980,27 +1000,142 @@
       box.appendChild(cap);
     });
   }
+  // ===== FLOWEY: 3 câu (câu 3 = Flowey lộ mặt, 8 đáp án) -> hợp nhất với 6 linh hồn -> OMEGA FLOWEY (flowey-boss.js) =====
+  function xHead(kind) { const h = $('xHead'); h.className = ''; h.textContent = ''; h.style.display = 'none'; if (!kind) return; h.className = kind; h.style.display = kind === 'q' ? 'flex' : 'block'; if (kind === 'q') h.textContent = '?'; }
+  function talker(who) {                                  // ai đang nói trong khung thoại: 'q' = nhân vật bí ẩn "?", 'omega', 'flo'
+    const nm = dlg.querySelector('.who'); $('dhead').style.visibility = 'hidden'; $('fHead').style.display = 'none'; xHead(null);
+    if (who === 'q') { speaker = 'sans'; nm.textContent = '?'; xHead('q'); }
+    else if (who === 'omega') { speaker = 'omega'; nm.textContent = 'OMEGA FLOWEY'; xHead('tv'); }
+    else { speaker = 'flo'; nm.textContent = 'FLOWEY'; $('fHead').style.display = 'block'; }
+  }
+  function evilBlip(rate) {
+    if (!ctx || !floEvilBuf || gv() === 0) return;
+    voiceStop(); const src = ctx.createBufferSource(); src.buffer = floEvilBuf; src.playbackRate.value = rate; src.connect(voiceG); src.start(); vSrc = src;
+  }
+  function sfxX(buf, rate, vol) {
+    if (!ctx || !buf || gv() === 0) return null;
+    try { const s = ctx.createBufferSource(); s.buffer = buf; if (rate) s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol; s.connect(g); g.connect(sfxG); s.start(); return s; } catch (e) { return null; }
+  }
+  const MFILE = { omega: 'assets/music-omega.mp3', evil: 'assets/music-flowey-evil.mp3' };
+  function musicPlay(key, vol, loop) {
+    musicStop(0); const el = new Audio(MFILE[key]); el.loop = !!loop; bossVol = vol; el.volume = Math.max(0, Math.min(1, gm() * vol)); bossEl = el; el.play().catch(() => {}); return el;
+  }
+  function musicStop(sec) {
+    const el = bossEl; bossEl = null; if (!el) return;
+    if (!sec) { try { el.pause(); } catch (e) {} return; }
+    const t0 = performance.now(), v0 = el.volume;
+    (function f() { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); el.volume = v0 * (1 - k); if (k < 1) requestAnimationFrame(f); else { try { el.pause(); } catch (e) {} } })();
+  }
+  function floResetEvil() {
+    floEvil = false; const cv = $('floBig'), ev = $('floEvil'), w = $('floBigW');
+    if (cv) cv.style.display = ''; if (ev) ev.style.display = 'none';
+    if (w) { w.style.transition = ''; w.style.left = '10px'; w.style.top = '130px'; w.style.opacity = '1'; w.style.transform = ''; }
+    const m = $('mergeFx'); if (m) m.remove(); xHead(null);
+    const qa = $('qa'); if (qa) { qa.style.opacity = '1'; qa.style.transition = ''; }
+  }
+  (function () { const w = $('floBigW'), im = document.createElement('img'); im.id = 'floEvil'; im.src = 'assets/flowey-evil.png'; im.alt = ''; im.draggable = false; w.appendChild(im); })();
+  const bossBuf = {};
+  function prefetchBoss() {
+    if (!ctx) return;
+    [['alarm', 'sfx-omega-alarm.mp3'], ['souls', 'sfx-omega-souls.mp3']].forEach(([k, f]) => { if (!bossBuf[k]) loadBuf('assets/' + f).then((b) => { bossBuf[k] = b; }).catch(() => {}); });
+    try { if (window.FloBoss) FloBoss.warm(); } catch (e) {}
+  }
+  async function qsay(text, t) { talker('q'); await say(text, t); hideDlg(); chk(t); }
+  // Flowey "nói" nhưng khung thoại trống, thỉnh thoảng dịch chỗ hoặc hiện ký tự lộn xộn; chỉ nghe được giọng
+  async function fglitch(t) {
+    talker('flo'); dlg.style.display = 'block'; dtxt.textContent = ''; dlg.querySelector('.nxt').style.visibility = 'hidden'; $('dtrans').style.opacity = '0';
+    const G = '#@%&*?!$/\\|+=~<>^0123456789', dur = 1500 + rnd(900), t0 = performance.now(); let skip = false;
+    dlg.addEventListener('click', () => { skip = true; }, { once: true });
+    while (performance.now() - t0 < dur && !skip) {
+      chk(t); evilBlip(0.6 + Math.random() * 0.8);
+      if (Math.random() < 0.22) { let g = ''; const n = 5 + rnd(12); for (let i = 0; i < n; i++) g += G[rnd(G.length)]; dtxt.textContent = g; } else dtxt.textContent = '';
+      dlg.style.transform = Math.random() < 0.25 ? 'translate(' + (rnd(21) - 10) + 'px,' + (rnd(11) - 5) + 'px)' : '';
+      await sleep(90 + rnd(80));
+    }
+    dlg.style.transform = ''; hideDlg(); chk(t);
+  }
+  function floQ3() {                                      // câu 3: 8 đáp án, các đáp án sai cách xa đáp án đúng
+    const B = window.QUIZ_DATA.BOSS, q = B[rnd(B.length)];
+    return { t: q.t, q: q.q, o: [[q.a]].concat(q.x.slice(0, 7).map((v) => [v, 'That is not the answer. Check the calculation again.'])) };
+  }
+  async function floEvilTurn(t) {                         // đầu câu 3: Flowey đổi sang bản mặt cười nham hiểm
+    $('qa').style.display = 'none';
+    const cv = $('floBig'), im = $('floEvil'); let on = false;
+    for (let i = 0; i < 7; i++) { chk(t); on = !on; cv.style.display = on ? 'none' : ''; im.style.display = on ? 'block' : 'none'; $('floBigW').style.filter = on ? 'hue-rotate(300deg) contrast(1.6)' : ''; evilBlip(0.5 + Math.random() * 0.5); await sleep(80 + i * 25); }
+    floEvil = true; cv.style.display = 'none'; im.style.display = 'block'; $('floBigW').style.filter = '';
+    stage.classList.add('flo', 'evil'); setMusic(null); musicPlay('evil', 0.5, true);
+    await sleep(900); chk(t);
+    showPanel('qa'); setX(true);
+  }
+  const SOULS = ['#27e8ff', '#ff8a1f', '#2a4dff', '#d23cff', '#2cff4a', '#ffee2a'];   // 6 linh hồn: kiên nhẫn, dũng cảm, chính trực, kiên trì, tốt bụng, công lý
+  async function floMerge(t) {                           // câu hỏi tan đi -> alarm -> 6 trái tim lần lượt hiện -> hợp nhất với Flowey -> biến mất
+    musicStop(0.8);
+    const qa = $('qa'); qa.style.transition = 'opacity .7s'; qa.style.opacity = '0'; await sleep(750); chk(t); qa.style.display = 'none'; qa.style.opacity = '1'; qa.style.transition = ''; setX(false);
+    const W = $('floBigW'); W.style.transition = 'left 1s ease-in-out, top 1s ease-in-out'; W.style.left = '471px'; W.style.top = '210px';
+    const al = sfxX(bossBuf.alarm, 1, 0.9);
+    const fx = document.createElement('div'); fx.id = 'mergeFx'; stage.appendChild(fx);
+    const red = document.createElement('div'); red.style.cssText = 'position:absolute;inset:0;box-shadow:inset 0 0 180px 60px rgba(255,0,20,.75);opacity:0'; fx.appendChild(red);
+    red.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: .15 }, { opacity: 1 }, { opacity: .15 }, { opacity: 1 }, { opacity: 0 }], { duration: 3600 });
+    await sleep(1100); chk(t);
+    const cx = 640, cy = 372, hs = [];
+    for (let i = 0; i < 6; i++) {
+      const c = document.createElement('canvas'), px = 6; c.width = 7 * px; c.height = 7 * px; const g = c.getContext('2d'); g.fillStyle = SOULS[i];
+      ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'].forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') g.fillRect(x * px, y * px, px, px); }));
+      const ang = -Math.PI / 2 + i * Math.PI / 3, x = cx + Math.cos(ang) * 230 - 21, y = cy + Math.sin(ang) * 215 - 21;
+      c.style.cssText = 'left:' + x + 'px;top:' + y + 'px;color:' + SOULS[i] + ';width:42px;height:42px'; fx.appendChild(c); hs.push({ c, x, y });
+      c.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.6)', opacity: 1, offset: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, fill: 'forwards' });
+      sfxX(okBuf, 0.8 + i * 0.12, 0.6); await sleep(380); chk(t);
+    }
+    await sleep(500); chk(t);
+    stopSrc(al);
+    sfxX(bossBuf.souls, 1, 1);
+    // cùng bay lên
+    const up = -150, fl = W.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + up + 'px)' }], { duration: 1300, easing: 'ease-in-out', fill: 'forwards' });
+    hs.forEach((h) => h.c.animate([{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(' + up + 'px) scale(1)' }], { duration: 1300, easing: 'ease-in-out', fill: 'forwards' }));
+    await sleep(1350); chk(t);
+    // hợp lại vào Flowey
+    const tx = 471 + 169 - 21, ty = 210 + 175 + up - 21;
+    hs.forEach((h) => h.c.animate([{ transform: 'translateY(' + up + 'px) scale(1)', opacity: 1 }, { transform: 'translate(' + (tx - h.x) + 'px,' + (ty - h.y) + 'px) scale(.3)', opacity: 1 }], { duration: 900, easing: 'ease-in', fill: 'forwards' }));
+    W.animate([{ transform: 'translateY(' + up + 'px) scale(1)', filter: 'brightness(1)' }, { transform: 'translateY(' + up + 'px) scale(1.25)', filter: 'brightness(3)' }], { duration: 900, easing: 'ease-in', fill: 'forwards' });
+    await sleep(950); chk(t);
+    const wh = document.createElement('div'); wh.className = 'wh'; fx.appendChild(wh);
+    await wh.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: 'forwards' }).finished.catch(() => {});
+    W.style.opacity = '0'; hs.forEach((h) => { h.c.style.display = 'none'; });
+    await sleep(350); chk(t);
+  }
+  function stopSrc(s) { try { if (s) s.stop(); } catch (e) {} }
+  function bossApi(t) {
+    return { t, stage, BOSS: window.QUIZ_DATA.BOSS, shuffle, sleep, chk, alive, ctx: () => ctx, loadBuf, sfxX, snd: (n) => ({ ok: okBuf, nuh: nuhBuf, prize: prizeBuf })[n], say, hideDlg, talker, fadeIn, fadeOut, musicPlay, musicStop };
+  }
   async function floGame(t) {
-    setSpeaker('sans'); speaker = 'flo'; $('dhead').style.visibility = 'hidden'; $('fHead').style.display = 'block'; dlg.querySelector('.who').textContent = 'FLOWEY'; setMusic('flo');
+    setSpeaker('sans'); speaker = 'flo'; $('dhead').style.visibility = 'hidden'; $('fHead').style.display = 'none'; setMusic('flo');
     await fadeOut(450); chk(t);
-    stage.classList.add('flo'); stage.classList.remove('dark', 'gas');
+    stage.classList.add('flo', 'qdark'); stage.classList.remove('dark', 'gas', 'evil', 'boss');
     showPanel('qa'); $('qa').style.display = 'none';
     sp.style.display = 'none'; sans.style.display = 'none'; clearInterval(spTimer);
-    $('floBigW').style.display = 'block'; setX(true); fcandy = 0; hud(false); await fadeIn(600); chk(t);
-    await fsay('hello', t); chk(t); hideDlg();
+    $('floBigW').style.display = 'block'; setX(true); fcandy = 0; hud(false); prefetchBoss(); await fadeIn(600); chk(t);
+    // nhân vật bí ẩn "?" nói trong lúc nền tối hẳn, giao diện ẩn hết
+    await qsay('Flowey doesn\'t seem normal, try checking it!', t);
+    stage.classList.remove('qdark'); await sleep(500); chk(t);
     showPanel('qa'); setX(true);
-    const used = []; let fright = 0;
+    const used = [];
     for (let i = 1; i <= 3; i++) {
-      const q = pickT(EASY, used); used.push(q.t);
-      const r = await ask(q, false, t, 'QUESTION ' + i + ' / 3'); chk(t);
+      let q; if (i === 3) { await floEvilTurn(t); q = floQ3(); } else { q = pickT(EASY, used); used.push(q.t); }
+      const r = await ask(q, i === 3, t, 'QUESTION ' + i + ' / 3'); chk(t);
       await sleep(600); chk(t);
-      if (r.ok) fright++; else showWhy(r);
-      await fsay(r.ok ? 'right' : 'wrong', t); hideDlg(); chk(t);
+      if (i < 3) { if (!r.ok) showWhy(r); await fglitch(t); }
     }
-    if (fright > 0) { $('qa').style.display = 'none'; await floPickFlowers(t, fright); chk(t); }
-    await fsay('end', t); hideDlg(); chk(t);
-    fstatus = 'ok'; try { sessionStorage.setItem('flo95.status', 'ok'); } catch (e) {}
-    await showSummary(t, fcandy ? 'FLOWERS PICKED' : 'BETTER LUCK NEXT TIME', fcandy ? 'ok' : 'lost', fcandy, true);
+    await floMerge(t);
+    // màn đen -> OMEGA FLOWEY
+    await fadeOut(250); chk(t);
+    $('floBigW').style.display = 'none'; const mf = $('mergeFx'); if (mf) mf.remove(); $('floBigW').style.transform = ''; $('floBigW').style.opacity = '1'; $('qa').style.display = 'none';
+    setX(true);
+    const res = await window.FloBoss.run(bossApi(t)); chk(t);
+    await fadeOut(350); chk(t);
+    try { FloBoss.cleanup(); } catch (e) {} musicStop(0); stage.classList.remove('boss', 'evil'); floResetEvil();
+    stage.classList.add('flo'); fcandy = res.candy; fstatus = res.outcome === 'win' ? 'ok' : 'lost'; try { sessionStorage.setItem('flo95.status', fstatus); } catch (e) {}
+    await fadeIn(450); chk(t);
+    await showSummary(t, res.outcome === 'win' ? 'OMEGA FLOWEY DEFEATED!' : (res.broke ? 'YOU BROKE ' + res.broke + (res.broke === 1 ? ' BAR' : ' BARS') : 'BETTER LUCK NEXT TIME'), res.outcome === 'win' ? 'ok' : 'lost', fcandy, true);
     await sleep(250); chk(t); await fadeOut(600); chk(t);
     await gotoSelect({ instant: true }); await sleep(80); await fadeIn(600);
   }
