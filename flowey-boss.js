@@ -15,15 +15,12 @@
   const MAN = { rootL: [3, 4, 264, 171], rootR: [684, 4, 267, 171], armL: [3, 175, 295, 538], armR: [662, 175, 290, 541], tusks: [385, 345, 191, 163], tv: [392, 48, 178, 140] };   // khung bao của từng bộ phận (đã tách đúng hình bằng nhãn điểm ảnh)
   const PART_FALL = [['rootL'], ['rootR'], ['armL'], ['armR', 'tusks']];   // thanh máu thứ k bị phá -> các bộ phận này rớt
   const NOPT = { 5: 4, 4: 5, 3: 7, 2: 8, 1: 10 };          // số đáp án theo số thanh máu còn lại của boss
-  const ATT = {                                             // đòn tấn công: clip, giây "trúng" = lúc đòn phủ lên chỗ trái tim đứng (đã đo từng khung hình), độ dài
-    shuriken: { f: 'fb-shuriken', hit: 1.1, dur: 3.0 },
-    fire: { f: 'fb-fire', hit: 1.4, dur: 2.2 },
-    seeds: { f: 'fb-seeds', hit: 1.9, dur: 3.0 },
-    vines: { f: 'fb-vines', hit: 0.6, dur: 5.5 },
-    flowers: { f: 'fb-flowers', hit: 2.1, dur: 2.6 },
-    bombs: { f: 'fb-bombs', hit: 2.7, dur: 4.0, bomb: 2.65 },
-    trap: { f: 'fb-trap', hit: 1.8, dur: 3.2 }
+  const ATT = {                                             // 3 đòn đáng giá nhất; mỗi đòn là LỚP ĐÒN RIÊNG (đã tách khỏi thân bằng màu), phủ lên Omega đang idle. hit = giây đòn phủ lên chỗ tim (đã đo)
+    fire: { f: 'fb-a-fire', hit: 1.4, dur: 2.2, ov: 1 },
+    seeds: { f: 'fb-a-seeds', hit: 1.9, dur: 3.0, ov: 1 },
+    vines: { f: 'fb-a-vines', hit: 0.6, dur: 5.5, ov: 1 }
   };
+
   const SOUND = { slash: 'sfx-fb-slash.mp3', yowl: 'sfx-omega-yowl.mp3', alarm: 'sfx-omega-alarm.mp3', bomb: 'sfx-bomb.mp3', dmg: 'sfx-dmg.mp3', black: 'sfx-fb-black.mp3', start: 'sfx-fb-start.mp3', souls: 'sfx-omega-souls.mp3', evil: 'sfx-flo-evil.mp3' };
   const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
   const SWORD_SVG = (c) => '<svg viewBox="0 0 16 48" width="30" height="90" shape-rendering="crispEdges"><path d="M8 0 L12 28 H4Z" fill="' + (c || '#e8f2ff') + '" stroke="#fff" stroke-width="1"/><rect x="1" y="28" width="14" height="4" fill="#f5c542"/><rect x="6" y="32" width="4" height="11" fill="#8b5a2b"/><rect x="5" y="43" width="6" height="4" fill="#f5c542"/></svg>';
@@ -39,6 +36,7 @@
   #bsClip { position: absolute; left: 0; top: 0; width: 960px; height: 720px; opacity: 0; transition: opacity .18s; background: #000; }
   #bsBody { position: absolute; left: 0; top: 0; width: 960px; height: 720px; transition: opacity .18s; background: #000; }
   #bsGL { position: absolute; left: 0; top: 0; width: 960px; height: 720px; display: none; background: #000; transition: opacity .18s; }
+  #bsScene #bsClip.ov { visibility: visible !important; mix-blend-mode: screen; z-index: 1; background: transparent; }
   #bsScene.gl #bsGL { display: block; } #bsScene.gl #bsBody, #bsScene.gl #bsClip { visibility: hidden; } #bsScene.gl #bsPatch { display: none !important; }
   #bsTv, #bsPatch img, #bsDeb div, #bsDeb img { position: absolute; image-rendering: auto; }
   #bsPatch { position: absolute; inset: 0; }
@@ -179,7 +177,7 @@
   // ---------- video / âm thanh ----------
   function warm(api) {
     if (warmP) return warmP;
-    const names = ['fb-idle', 'fb-appear', 'fb-shuriken', 'fb-fire', 'fb-seeds', 'fb-vines', 'fb-flowers', 'fb-bombs', 'fb-trap', 'fb-finale'];
+    const names = ['fb-idle', 'fb-appear', 'fb-a-fire', 'fb-a-seeds', 'fb-a-vines', 'fb-finale'];
     warmP = Promise.all(names.map((n) => fetch(A(n + '.mp4')).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     ['fb-rest', 'fb-env-min', 'fb-env-max', 'fb-label', 'fb-part-rootL', 'fb-part-rootR', 'fb-part-armL', 'fb-part-armR', 'fb-part-tusks'].forEach((n) => { const i = new Image(); i.src = A(n + '.png'); });
     return warmP;
@@ -235,20 +233,21 @@
   const BODY = () => (GL.ok ? $('bsGL') : $('bsBody'));
 
   async function playClip(name, o) {                        // phát một clip lên cảnh Omega; o.at = [[giây, hàm]...]; trả về khi hết
-    const v = $('bsClip'), body = $('bsBody');
-    v.src = blobs[name] || A(name + '.mp4'); v.currentTime = 0; v.muted = true;
+    const v = $('bsClip'), body = $('bsBody'), ov = !!(o && o.ov);
+    v.classList.toggle('ov', ov); v.src = blobs[name] || A(name + '.mp4'); v.currentTime = 0; v.muted = true;
     await new Promise((res) => { let done = false; const f = () => { if (!done) { done = true; res(); } }; v.oncanplay = f; setTimeout(f, 1800); try { v.load(); } catch (e) {} });
     R.api.chk(R.t);
     const ev = (o && o.at ? o.at.slice() : []).sort((a, b) => a[0] - b[0]);
     $('bsPatch').style.display = (o && o.noPatch) ? 'none' : ''; const tvv = $('bsTv'); tvv.style.visibility = 'hidden';
     const done = new Promise((res) => { v.onended = res; R.skip = res; });
-    if (GL.ok) { BODY().style.opacity = '1'; try { await v.play(); } catch (e) {} GL.active = v; }
+    if (ov) { BODY().style.opacity = '1'; v.style.opacity = '1'; try { await v.play(); } catch (e) {} }   // lớp đòn: thân Omega vẫn chạy idle bên dưới
+    else if (GL.ok) { BODY().style.opacity = '1'; try { await v.play(); } catch (e) {} GL.active = v; }
     else { v.style.opacity = '1'; await R.api.sleep(140); body.style.opacity = '0'; try { await v.play(); } catch (e) { /* tự phát bị chặn: coi như đã xem */ } }
     const tick = () => { if (!R || v.ended) return; while (ev.length && v.currentTime >= ev[0][0]) { try { ev.shift()[1](); } catch (e) {} } R.raf = requestAnimationFrame(tick); };
     R.raf = requestAnimationFrame(tick);
     await Promise.race([done, R.api.sleep(((o && o.max) || 30) * 1000)]);
     cancelAnimationFrame(R.raf); ev.forEach((e) => { try { e[1](); } catch (er) {} });
-    R.skip = null; if (GL.ok) GL.active = body; body.style.opacity = '1'; tvv.style.visibility = ''; await R.api.sleep(60); v.style.opacity = '0'; try { v.pause(); } catch (e) {} R.api.chk(R.t);
+    R.skip = null; if (GL.ok) GL.active = body; body.style.opacity = '1'; tvv.style.visibility = ''; await R.api.sleep(60); v.style.opacity = '0'; v.classList.remove('ov'); try { v.pause(); } catch (e) {} R.api.chk(R.t);
   }
 
   // ---------- hiệu ứng ----------
@@ -390,7 +389,7 @@
       if (R.php <= 0) setTimeout(heartBreak, 380);
     };
     const ev = [[at.hit, hurt]]; if (at.bomb) ev.push([at.bomb, () => { S('bomb', 1, .9); shake(300, 6); }]);
-    await playClip(at.f, { at: ev, max: at.dur + 3 });
+    await playClip(at.f, { at: ev, max: at.dur + 3, ov: !!at.ov });
     await api.sleep(200); api.chk(R.t);
   }
 
