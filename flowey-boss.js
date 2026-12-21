@@ -20,7 +20,7 @@
     vines: { f: 'fb-a-vines', hit: 0.6, dur: 5.5, ov: 1 }
   };
 
-  const SOUND = { slash: 'sfx-fb-slash.mp3', yowl: 'sfx-omega-yowl.mp3', alarm: 'sfx-omega-alarm.mp3', bomb: 'sfx-bomb.mp3', dmg: 'sfx-dmg.mp3', black: 'sfx-fb-black.mp3', start: 'sfx-fb-start.mp3', souls: 'sfx-omega-souls.mp3', evil: 'sfx-flo-evil.mp3' };
+  const SOUND = { slash: 'sfx-fb-slash.mp3', yowl: 'sfx-omega-yowl.mp3', alarm: 'sfx-omega-alarm.mp3', bomb: 'sfx-bomb.mp3', dmg: 'sfx-dmg.mp3', black: 'sfx-fb-black.mp3', start: 'sfx-fb-start.mp3', souls: 'sfx-omega-souls.mp3', evil: 'sfx-flo-evil.mp3', bones: 'dry-bones-death.mp3', blast: 'sfx-blaster.mp3' };
   const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
   const SWORD_SVG = (c) => '<svg viewBox="0 0 16 48" width="30" height="90" shape-rendering="crispEdges"><path d="M8 0 L12 28 H4Z" fill="' + (c || '#e8f2ff') + '" stroke="#fff" stroke-width="1"/><rect x="1" y="28" width="14" height="4" fill="#f5c542"/><rect x="6" y="32" width="4" height="11" fill="#8b5a2b"/><rect x="5" y="43" width="6" height="4" fill="#f5c542"/></svg>';
   const SHIELD_SVG = '<svg viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges"><path d="M2 1 H14 V8 Q14 13 8 15 Q2 13 2 8Z" fill="#2e6fe0" stroke="#fff" stroke-width="1.3"/><path d="M8 3 V12 M4 7 H12" stroke="#fff" stroke-width="1.6"/></svg>';
@@ -293,8 +293,9 @@
     (R.wounds || []).forEach((w) => { const t = now - w.t0; drawWound(c, ch, w.k, t); if (t < 2300) busy = true; });
     R.wRaf = busy ? requestAnimationFrame(renderWounds) : 0;
   }
+  const WOUNDS_ON = false;                                  // tạm tắt máu/vết thương theo yêu cầu
   function addWound(k) {
-    if (!R || k < 0 || k >= WND.length || (R.wounds || []).some((w) => w.k === k)) return;
+    if (!WOUNDS_ON || !R || k < 0 || k >= WND.length || (R.wounds || []).some((w) => w.k === k)) return;
     (R.wounds = R.wounds || []).push({ k, t0: performance.now() });
     if (!R.wRaf) R.wRaf = requestAnimationFrame(renderWounds);
     const W = WND[k], p = W.g[0].p[Math.floor(W.g[0].p.length / 2)]; bloodBurst(p[0], p[1], 16);
@@ -486,19 +487,107 @@
     }
   }
 
-  async function finale() {                                 // Omega bay màu (clip chạy nguyên vẹn, không che gì)
+  // ---------- cảnh chết: Omega rụng thành nhiều mảnh (tiếng xương), rồi Gaster Blaster bắn ngang thành bụi ----------
+  const GBI = new Image(); GBI.src = A('blaster.png');
+  function snapBody() {                                     // chụp thân Omega + mặt TV đang hiển thị
+    const o = document.createElement('canvas'); o.width = 960; o.height = 720; const x = o.getContext('2d');
+    x.drawImage($('bsBody'), 0, 0, 960, 720); x.drawImage($('bsTv'), MAN.tv[0], MAN.tv[1], 178, 140);
+    return x.getImageData(0, 0, 960, 720);
+  }
+  function makePieces(img) {                                // cắt thành các mảnh Voronoi bất quy tắc
+    const W = 960, H = 720, d = img.data, seeds = [], cols = 6, rows = 5;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) seeds.push([90 + (c + .2 + Math.random() * .6) * (780 / cols), 10 + (r + .2 + Math.random() * .6) * (700 / rows)]);
+    const own = new Int16Array(W * H), cnt = new Int32Array(seeds.length), bb = seeds.map(() => [W, H, 0, 0]);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = (y * W + x) * 4; if (Math.max(d[k], d[k + 1], d[k + 2]) < 16) { own[y * W + x] = -1; continue; }
+      let bi = 0, bd = 1e9; for (let i = 0; i < seeds.length; i++) { const dx = x - seeds[i][0], dy = y - seeds[i][1], dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; bi = i; } }
+      own[y * W + x] = bi; cnt[bi]++; const b = bb[bi]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y;
+    }
+    const out = [];
+    seeds.forEach((sd, i) => {
+      if (cnt[i] < 900) return; const b = bb[i], w = b[2] - b[0] + 1, h = b[3] - b[1] + 1, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'), im = cx.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (own[(y + b[1]) * W + x + b[0]] === i) { const k = ((y + b[1]) * W + x + b[0]) * 4, m = (y * w + x) * 4; im.data[m] = d[k]; im.data[m + 1] = d[k + 1]; im.data[m + 2] = d[k + 2]; im.data[m + 3] = 255; }
+      cx.putImageData(im, 0, 0);
+      const mx = b[0] + w / 2, my = b[1] + h / 2, dist = Math.hypot(mx - 480, my - 330);
+      out.push({ cv, im, w, h, x: mx, y: my, rot: 0, vx: (mx - 480) * (.9 + Math.random() * .5) + (Math.random() - .5) * 80, vy: -(60 + Math.random() * 260) * (my < 330 ? 1.3 : .7), vr: (Math.random() - .5) * 5, delay: Math.max(0, 1 - dist / 520) * .35 + Math.random() * .25, state: 0, rest: false });
+    });
+    return out;
+  }
+  async function deathSequence() {
+    const api = R.api, r0 = R, scene = $('bsScene');
+    const img = snapBody(), pcs = makePieces(img);
+    const mk = (id, z) => { const c = document.createElement('canvas'); c.id = id; c.width = 960; c.height = 720; c.style.cssText = 'position:absolute;left:0;top:0;width:960px;height:720px;pointer-events:none;z-index:' + z; scene.appendChild(c); return c; };
+    const cv = mk('bsDeath', 4), cd = mk('bsDust', 5), g = cv.getContext('2d'), gd = cd.getContext('2d'), dbuf = gd.createImageData(960, 720), d32 = new Uint32Array(dbuf.data.buffer);
+    $('bsBody').style.opacity = '0'; $('bsTv').style.opacity = '0'; $('bsClip').style.opacity = '0';
+    const BEAMS = [380, 520, 610, 670].map((y, i) => ({ y, th: [190, 170, 150, 130][i], tFire: 1.3 + i * .5, fired: false, hit: false })), BX = 90, MOUTH = 150;
+    const dust = []; let t0 = performance.now(), last = t0, soundOn = false, done = false;
+    const dissolve = (p, tNow) => {                          // mảnh trúng tia -> bụi
+      const cs = Math.cos(p.rot), sn = Math.sin(p.rot), stride = 4;
+      for (let y = 0; y < p.h; y += stride) for (let x = 0; x < p.w; x += stride) {
+        const k = ((y + (Math.random() * 2 | 0)) * p.w + x + (Math.random() * 2 | 0)) * 4; if (p.im.data[k + 3] === 0) continue;
+        const lx = x - p.w / 2, ly = y - p.h / 2, wx = p.x + lx * cs - ly * sn, wy = p.y + lx * sn + ly * cs;
+        dust.push({ x: wx, y: wy, vx: 50 + Math.random() * 230, vy: -50 + Math.random() * 90 - 14, a0: tNow + Math.max(0, (wx - MOUTH) / 790 * .24) + Math.random() * .08, life: .9 + Math.random() * .9, c: (255 << 24) | (p.im.data[k + 2] << 16) | (p.im.data[k + 1] << 8) | p.im.data[k], ph: Math.random() * 6 });
+      }
+    };
+    await new Promise((res) => {
+      const frame = (now) => {
+        if (R !== r0) { res(); return; }
+        const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+        if (!soundOn && t >= .05) { soundOn = true; S('bones', 1, 1); shake(500, 6); }
+        g.clearRect(0, 0, 960, 720);
+        pcs.forEach((p) => {
+          if (p.gone) return;
+          if (t >= p.delay && !p.rest) { p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; const fl = 712 - p.h / 2; if (p.y >= fl) { p.y = fl; p.vy *= -.28; p.vx *= .55; p.vr *= .5; if (Math.abs(p.vy) < 40) { p.vy = 0; p.rest = true; } } }
+          g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(p.cv, -p.w / 2, -p.h / 2); g.restore();
+        });
+        BEAMS.forEach((b, i) => {
+          const tb = b.tFire, ta = tb - .55;
+          if (t > ta && t < tb + .55) {                      // Blaster: trượt vào, nạp, bắn, rút lui
+            const inn = Math.min(1, (t - ta) / .2), out = Math.max(0, (t - tb - .35) / .2), bx = BX - 150 * (1 - inn) - 150 * out, sh = t > tb - .3 && t < tb ? (Math.random() - .5) * 5 : 0;
+            g.save(); g.translate(bx + sh, b.y); g.rotate(-Math.PI / 2); g.drawImage(GBI, -55, -75, 110, 150); g.restore();
+            if (t > tb - .3 && t < tb) { const q = (t - (tb - .3)) / .3, sz = 6 + 22 * q; g.fillStyle = '#fff'; g.save(); g.translate(MOUTH - 10, b.y); g.rotate(Math.PI / 4); g.fillRect(-sz / 2, -sz / 2, sz, sz); g.restore(); }
+          }
+          if (t >= tb && !b.fired) { b.fired = true; S('blast', 1, .8); shake(260, 7); pcs.forEach((p) => { if (!p.gone && (i === 3 || (p.y + p.h / 2 > b.y - b.th / 2 && p.y - p.h / 2 < b.y + b.th / 2))) { p.gone = true; dissolve(p, t); } }); }
+          if (t >= tb && t < tb + .42) {                      // tia ngang
+            const u = (t - tb) / .42, hh = b.th * (u < .15 ? u / .15 : u > .55 ? 1 - (u - .55) / .45 : 1), len = Math.min(960 - MOUTH, (t - tb) * 4200);
+            g.fillStyle = 'rgba(190,220,255,.5)'; g.fillRect(MOUTH, b.y - hh * .58, len, hh * 1.16); g.fillStyle = '#fff'; g.fillRect(MOUTH, b.y - hh / 2, len, hh);
+          }
+        });
+        d32.fill(0);                                          // bụi: ghi thẳng vào bộ đệm điểm ảnh
+        let alive = 0;
+        for (let i = 0; i < dust.length; i++) {
+          const q = dust[i]; if (t < q.a0) { alive++; continue; } const age = (t - q.a0) / q.life; if (age >= 1) continue; alive++;
+          q.x += q.vx * dt; q.y += (q.vy + Math.sin(t * 6 + q.ph) * 24) * dt; q.vx *= (1 - .6 * dt);
+          const al = Math.min(1, (1 - age) * 1.6) * 255 | 0, col = (al << 24) | (q.c & 0xffffff), X = q.x | 0, Y = q.y | 0; if (X < 1 || X > 957 || Y < 1 || Y > 717) continue;
+          for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) d32[(Y + dy) * 960 + X + dx] = col;
+        }
+        gd.putImageData(dbuf, 0, 0);
+        if (t > 1.3 + .5 * 3 + .45 && alive === 0 && pcs.every((p) => p.gone)) { res(); return; }
+        if (t > 8) { res(); return; }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    cv.remove(); cd.remove();
+  }
+  async function finale() {                                 // Omega bị hạ: rụng thành mảnh -> Gaster Blaster bắn thành bụi -> hết
     const api = R.api; api.musicStop(1.2); R.music = null; heartHide();
     $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0';
     tv('dead'); S('yowl', .8, 1); S('alarm', 1, .6); shake(600, 10); await api.sleep(900); api.chk(R.t);
-    $('bsFlash').style.opacity = '1'; await api.sleep(220); clearWounds(); tv('smile');   // cảnh chết dùng nguyên video: vết thương biến mất sau tia chớp
-    S('souls', 1, 1);
-    const fl = $('bsFlash'); fl.style.transition = 'opacity .3s'; fl.style.opacity = '0'; setTimeout(() => { fl.style.transition = ''; }, 400);
-    await playClip('fb-finale', { max: 24 });
-    $('bsFlash').style.opacity = '1'; await api.sleep(500); $('bsFlash').style.opacity = '0';
+    clearWounds();
+    try { await deathSequence(); }
+    catch (e) {                                             // phòng khi trình duyệt không cho đọc điểm ảnh: dùng lại clip cũ
+      try { $('bsDeath').remove(); $('bsDust').remove(); } catch (e2) {}
+      $('bsBody').style.opacity = '1'; $('bsTv').style.opacity = '1'; $('bsFlash').style.opacity = '1'; await api.sleep(220); tv('smile'); S('souls', 1, 1);
+      const fl = $('bsFlash'); fl.style.transition = 'opacity .3s'; fl.style.opacity = '0'; setTimeout(() => { fl.style.transition = ''; }, 400);
+      await playClip('fb-finale', { max: 24 });
+    }
+    api.chk(R.t);
+    $('bsFlash').style.opacity = '1'; await api.sleep(350); $('bsFlash').style.opacity = '0';
     $('bsScene').style.opacity = '0'; $('bsSide').style.opacity = '0';
   }
 
-  // ---------- điểm vào ----------
   async function run(api) {
     R = { api, t: api.t, snd: null, bag: [], abag: [], tvMode: 'smile', music: null, wounds: [] };
     build(api); loadImgs();
@@ -531,7 +620,7 @@
 
   function cleanup() {
     try { if (R) { clearInterval(R.tvT); clearInterval(R.dripT); cancelAnimationFrame(R.wRaf); cancelAnimationFrame(R.bobRaf); cancelAnimationFrame(R.raf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
-    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; heartHide(); try { $('bsBody').pause(); } catch (e) {} try { clearWounds(); } catch (e) {} $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
+    try { const b = $('boss'); if (b) { b.style.display = 'none'; const v = $('bsClip'); v.pause(); v.style.opacity = '0'; $('bsBody').style.opacity = '1'; try { $('bsTv').style.opacity = '1'; $('bsScene').style.opacity = '1'; $('bsDeath').remove(); $('bsDust').remove(); } catch (e) {} $('bsPanel').style.display = 'none'; $('bsAsk').style.display = 'none'; heartHide(); try { $('bsBody').pause(); } catch (e) {} try { clearWounds(); } catch (e) {} $('bsHp').style.opacity = '0'; $('bsPl').style.opacity = '0'; $('bsLeg').style.opacity = '0'; $('bsSide').style.opacity = '0'; $('bsFx').innerHTML = ''; $('bsDeb').innerHTML = ''; } const st = $('stage'); if (st) st.classList.remove('boss'); } catch (e) {}
     try { if (R && R.api) R.api.musicStop(0); } catch (e) {}
     R = null;
   }
