@@ -319,6 +319,7 @@
 
 <script src="quiz-data.js?v=20261217c"></script>
 <script src="flowey-boss.js?v=8"></script>
+<script src="sans-boss.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -597,8 +598,8 @@
     token++; typing = null; voiceStop(); hideDlg(); setX(false); hud(false); $('gust').style.opacity = 0; cancelAnimationFrame(wheelRaf); wheelStop(); setMusic(null);                    // màn chọn nhân vật: im lặng, chỉ có nhạc sau khi bấm vào Sans
     gasIdleStop(); $('sX').style.display = 'none'; papCleanup();
     candies = 0; gcandy = 0; pcandy = 0; save();                           // thoát ra phần chọn nhân vật: tổng kẹo của lượt chơi về 0 (trạng thái COMPLETED/LOST vẫn giữ)
-    try { if (window.FloBoss) FloBoss.cleanup(); } catch (e) {} musicStop(0); floResetEvil();
-    stage.classList.remove('dark', 'gas', 'flo', 'evil', 'qdark', 'boss'); $('gasCv').style.display = 'none'; $('gasBig').style.opacity = '1';
+    try { if (window.FloBoss) FloBoss.cleanup(); } catch (e) {} try { if (window.SansBoss) SansBoss.cleanup(); } catch (e) {} musicStop(0); floResetEvil();
+    stage.classList.remove('dark', 'gas', 'flo', 'evil', 'qdark', 'boss', 'sboss'); $('gasCv').style.display = 'none'; $('gasBig').style.opacity = '1';
     showPanel('sel'); show('sel', 'sleep'); $('floBigW').style.display = 'none'; $('floPick').style.display = 'none'; $('fHead').style.display = 'none'; $('dhead').style.visibility = ''; floRefresh();
     setSpeaker('sans'); $('gasBig').style.display = 'none'; $('gasBig').classList.remove('van');
     [['stS', status], ['stG', gstatus], ['stP', pstatus]].forEach(([id, v]) => { const st = $(id); if (v === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else if (v === 'lost') { st.className = 'st lost'; st.textContent = 'LOST'; st.style.display = 'block'; } else st.style.display = 'none'; });
@@ -609,6 +610,22 @@
     if (!(opts && opts.instant)) await fadeIn(500);
   }
   let selStage = 0;
+  // ===== SANS BOSS: 4 phase, 15 HP, 2 câu đúng mỗi phase (sans-boss.js) =====
+  async function sansBossGame(t) {
+    candies = 0; save(); musicStop(0); setMusic(null);
+    await fadeOut(450); chk(t);
+    stage.classList.remove('dark', 'gas', 'evil', 'boss', 'flo', 'qdark');
+    showPanel('qa'); $('qa').style.display = 'none';
+    sp.style.display = 'none'; sans.style.display = 'none'; clearInterval(spTimer);
+    hud(false); setX(true);
+    const res = await window.SansBoss.run(bossApi(t)); chk(t);
+    await fadeOut(350); chk(t);
+    try { SansBoss.cleanup(); } catch (e) {} musicStop(0);
+    candies = res.candy; save(); stage.classList.add('flo');
+    await fadeIn(450); chk(t);
+    await showSummary(t, res.outcome === 'win' ? 'SANS DEFEATED!' : 'BETTER LUCK NEXT TIME', res.outcome === 'win' ? 'ok' : 'lost', res.candy);
+    await finish(res.outcome === 'win' ? 'ok' : 'lost', t);
+  }
   async function onSansClick() {
     if (selStage >= 2) return;
     if (status === 'ok' || status === 'lost') return;           // đã COMPLETED hoặc LOST: không chơi lại được, chỉ nút reset mới mở lại
@@ -616,15 +633,15 @@
     try {
       if (selStage === 0) {
         selStage = 1; $('hint').style.display = 'none';
-        unlock(); setMusic('select');                         // bấm vào Sans lần đầu thì nhạc mới bắt đầu
+        unlock(); setMusic('select'); try { if (window.SansBoss) SansBoss.warm(); } catch (e) {}                         // bấm vào Sans lần đầu thì nhạc mới bắt đầu
         show('sel', 'normal');                                // Sans tỉnh giấc
         await say('huh? do you want to [[r:challenge me]]?', t);
         $('hint').textContent = 'CLICK SANS AGAIN'; $('hint').style.display = 'block'; hideDlg();
         selStage = 1.5;
       } else if (selStage === 1.5) {
         selStage = 2; $('hint').style.display = 'none';
-        await say('alr, let\'s get into the question.', t);
-        hideDlg(); await runGame(t);
+        await say('alr, let\'s get serious.', t);
+        hideDlg(); await sansBossGame(t);
       }
     } catch (e) { if (!(e instanceof Cancel)) throw e; }
   }
@@ -1021,7 +1038,7 @@
     if (!ctx || !buf || gv() === 0) return null;
     try { const s = ctx.createBufferSource(); s.buffer = buf; if (rate) s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol; s.connect(g); g.connect(sfxG); s.start(); return s; } catch (e) { return null; }
   }
-  const MFILE = { omega: 'assets/music-omega.mp3', evil: 'assets/music-flowey-evil.mp3' };
+  const MFILE = { omega: 'assets/music-omega.mp3', evil: 'assets/music-flowey-evil.mp3', sb1: 'assets/music-sb-p1.mp3', sbs: 'assets/music-sb-slash.mp3', sb2: 'assets/music-sb-p2.mp3', sb3: 'assets/music-sb-p3.mp3', sb4: 'assets/music-sb-p4.mp3' };
   function musicPlay(key, vol, loop) {
     musicStop(0); const el = new Audio(MFILE[key]); el.loop = !!loop; bossVol = vol; el.volume = Math.max(0, Math.min(1, gm() * vol)); bossEl = el; el.play().catch(() => {}); return el;
   }

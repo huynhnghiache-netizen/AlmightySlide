@@ -1,0 +1,536 @@
+/* =====================================================================
+   SANS – trận boss 4 phase của minigame Sans (slide95-sans.html)
+   - Hoạt ảnh Sans cắt từ các video boss fight (assets/sb-*.mp4, nền đen); nhạc cắt từ video OST (assets/music-sb-*.mp3)
+   - Người chơi 15 HP, Sans 1 thanh máu, mỗi phase 2 câu đúng: đúng = chém Sans, sai = Gaster Blaster bắn vào tim
+   - Câu hỏi lấy từ quiz-data.js (BOSS), số đáp án tăng theo phase (4/5/6/8)
+   - Giao tiếp với trang chính qua đối tượng `api` (xem sansBossGame trong slide95-sans.html)
+   ===================================================================== */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const A = (n) => 'assets/' + n;
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
+  const CX = 640, TOP = 10;                                 // tâm ngang Sans trong clip luôn ở x=150
+  const HX = 640, HY = 428;                                 // trái tim đứng yên một chỗ, giữa khung nhỏ
+  const HP_MAX = 15;
+  const NOPT = [4, 5, 6, 8];                                // số đáp án mỗi phase
+  const DMG = [2, 2, 3, 3];                                 // máu mất mỗi lần sai
+  const CL = {                                              // clip Sans: file, rộng, cao, dịch dọc (đơn vị clip)
+    p1_idle: { f: 'sb-p1_idle.mp4', w: 270, h: 285, dy: 0 },
+    p1_hit: { f: 'sb-p1_hit.mp4', w: 270, h: 285, dy: 0 },
+    p1_sit: { f: 'sb-p1_sit.mp4', w: 270, h: 285, dy: 0 },
+    p2_idle: { f: 'sb-p2_idle.mp4', w: 300, h: 270, dy: 10 },
+    p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 285, dy: 0 },
+    p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 300, h: 303, dy: 6 },
+    p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
+    p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
+    p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
+  };
+  const SOUND = { talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
+  const PH = [
+    { ac: '#cfd8ff', bg: 'radial-gradient(ellipse at 50% 36%, #1f2638 0%, #0b0e18 55%, #000 100%)' },
+    { ac: '#ffb347', bg: 'radial-gradient(ellipse at 50% 40%, #461a09 0%, #190905 55%, #000 100%)' },
+    { ac: '#c58bff', bg: 'radial-gradient(ellipse at 50% 40%, #31105a 0%, #0e0619 55%, #000 100%)' },
+    { ac: '#ff3b4e', bg: 'radial-gradient(ellipse at 50% 40%, #650713 0%, #1c0207 55%, #000 100%)' }
+  ];
+  const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  const SHIELD_SVG = '<svg viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges"><path d="M2 1 H14 V8 Q14 13 8 15 Q2 13 2 8Z" fill="#2e6fe0" stroke="#fff" stroke-width="1.3"/><path d="M8 3 V13 M4 7 H12" stroke="#9cc4ff" stroke-width="1.4"/></svg>';
+  const HINT_SVG = '<svg viewBox="0 0 16 16" width="30" height="30" shape-rendering="crispEdges"><circle cx="8" cy="8" r="6.5" fill="#3a2a00" stroke="#ffd23c" stroke-width="1.3"/><text x="8" y="11.6" text-anchor="middle" font-size="9.5" font-family="monospace" font-weight="bold" fill="#ffd23c">1/2</text></svg>';
+  let R = null, built = false, cssDone = false, warmP = null;
+  const blobs = {};
+
+  const CSS = `
+  #sboss { position: absolute; inset: 0; z-index: 8; pointer-events: none; display: none; overflow: hidden; background: #000; }
+  #sboss * { box-sizing: border-box; }
+  #sboss { --ac: #cfd8ff; }
+  .sbBg { position: absolute; inset: 0; transition: opacity 1.2s; }
+  #sbBgFx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #sbBgFx i { position: absolute; display: block; }
+  #sbVig { position: absolute; inset: 0; box-shadow: inset 0 0 120px 50px rgba(0,0,0,.85); pointer-events: none; z-index: 3; }
+  #sbWrap { position: absolute; inset: 0; }
+  #sbSans { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 2; transition: opacity .9s; mix-blend-mode: screen; }
+  #sbSans video { position: absolute; image-rendering: pixelated; transition: opacity .12s; }
+  #sbSansFx { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 3; pointer-events: none; }
+  #sbDust { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
+  #sbBox { position: absolute; left: ${HX - 135}px; top: ${HY - 58}px; width: 270px; height: 116px; border: 5px solid #fff; background: #000; z-index: 3; box-shadow: 0 0 22px rgba(255,255,255,.18); transition: border-color .4s, box-shadow .4s; }
+  #sbHeart { position: absolute; left: ${HX}px; top: ${HY}px; width: 32px; height: 32px; margin: -16px 0 0 -16px; z-index: 6; image-rendering: pixelated; filter: drop-shadow(0 0 8px rgba(255,30,30,.9)); }
+  #sbHeart canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  #sbHeart.beat canvas { animation: sbbeat 1s ease-in-out infinite; } @keyframes sbbeat { 50% { transform: scale(1.14) } }
+  #sbFx { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; }
+  #sbFx .ft { position: absolute; font: 22px 'Press Start 2P', monospace; text-shadow: 3px 3px 0 #000; transform: translate(-50%, 0); animation: sbUp 1s ease-out forwards; white-space: nowrap; }
+  @keyframes sbUp { 0% { opacity: 0; margin-top: 10px } 15% { opacity: 1 } 100% { opacity: 0; margin-top: -70px } }
+  #sbFx .word { position: absolute; font: 30px 'Press Start 2P', monospace; color: #fff; text-shadow: 3px 3px 0 #6a6a6a, -2px -2px 0 #000; transform: translate(-50%, 0); letter-spacing: 3px; animation: sbWord 1.1s steps(11) forwards; }
+  @keyframes sbWord { 0% { opacity: 0; margin-top: 14px } 12% { opacity: 1; margin-top: 0 } 80% { opacity: 1 } 100% { opacity: 0; margin-top: -26px } }
+  .sbBeam { position: absolute; background: #fff; box-shadow: 0 0 22px 8px #fff, 0 0 60px 18px rgba(160,210,255,.8); }
+  .sbBl { position: absolute; width: 110px; height: 150px; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(255,255,255,.6)); }
+  #sbFlash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 9; }
+  #sbRed { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 8; box-shadow: inset 0 0 160px 50px rgba(255,0,20,.75); }
+  #sbBlack { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 5; transition: opacity .8s; }
+  #sbSlash { position: absolute; width: 480px; height: 475px; z-index: 5; display: none; image-rendering: pixelated; }
+  #sbGas { position: absolute; left: 1060px; top: 120px; width: 130px; z-index: 4; image-rendering: pixelated; opacity: 0; filter: brightness(.12); }
+  #sbBub { position: absolute; z-index: 6; display: none; max-width: 400px; min-width: 120px; padding: 10px 16px; background: #fff; color: #000; border-radius: 14px; font: bold 19px/1.35 'Courier New', monospace; }
+  #sbBub::after { content: ''; position: absolute; top: 28px; border: 11px solid transparent; }
+  #sbBub.r::after { left: -21px; border-right-color: #fff; border-left-width: 0; }
+  #sbBub.l::after { right: -21px; border-left-color: #fff; border-right-width: 0; }
+  #sbBub.g { font-family: 'Press Start 2P', monospace; font-size: 14px; line-height: 1.7; background: #e8e8ff; }
+  #sbCap { position: absolute; left: 120px; right: 120px; top: 560px; text-align: center; font: 20px/1.8 'Press Start 2P', monospace; color: #fff; text-shadow: 3px 3px 0 #000; z-index: 6; display: none; }
+  /* thanh máu */
+  #sbHp { position: absolute; left: 380px; top: 10px; width: 520px; opacity: 0; transition: opacity .6s; z-index: 6; }
+  #sbHp .nm { font: 11px 'Press Start 2P', monospace; color: var(--ac); letter-spacing: 1px; margin-bottom: 5px; text-shadow: 2px 2px 0 #000; display: flex; justify-content: space-between; }
+  #sbHp .bar { height: 18px; background: #1d0c0c; border: 3px solid #ddd; position: relative; overflow: hidden; }
+  #sbHp .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(#ffe45b, #e0a800); transition: width 1s ease-out; }
+  #sbPl { position: absolute; left: 14px; top: 64px; width: 330px; opacity: 0; transition: opacity .6s; z-index: 6; }
+  #sbPl .lb { font: 12px 'Press Start 2P', monospace; color: #fff; display: flex; align-items: center; gap: 10px; text-shadow: 2px 2px 0 #000; }
+  #sbPl .hb { width: 120px; height: 20px; background: #c01a1a; position: relative; overflow: hidden; }
+  #sbPl .hb i { position: absolute; left: 0; top: 0; bottom: 0; background: #ffe20a; width: 100%; transition: width .35s; }
+  #sbPl .hb i.ov { background: #5dff7a; }
+  #sbIt { position: absolute; right: 16px; top: 10px; width: 232px; opacity: 0; transition: opacity .6s; z-index: 6; pointer-events: auto; }
+  .sbItem { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; padding: 6px 10px; background: rgba(12,6,2,.85); border: 4px solid #ffd23c; color: #fff; font: 11px/1.5 'Press Start 2P', monospace; cursor: pointer; text-align: left; box-shadow: 0 0 14px rgba(255,210,60,.35); }
+  .sbItem b { display: block; color: #ffd23c; font-size: 10px; }
+  .sbItem:hover:not(.used) { background: rgba(60,40,6,.9); transform: translateY(-2px); }
+  .sbItem.used { border-color: #555; color: #777; box-shadow: none; cursor: default; filter: grayscale(1); opacity: .55; }
+  .sbItem.used b { color: #777; }
+  #sbLeg { position: absolute; left: 14px; top: 112px; width: 250px; font: 9px/1.9 'Press Start 2P', monospace; color: rgba(255,255,255,.45); opacity: 0; transition: opacity .6s; z-index: 6; }
+  /* khung câu hỏi */
+  #sbPanel { position: absolute; left: 150px; right: 150px; top: 500px; bottom: 6px; padding: 6px 22px; background: linear-gradient(180deg, #14141c 0%, #08080c 100%); border: 7px solid var(--ac); box-shadow: 0 0 0 4px #000, inset 0 0 40px rgba(0,0,0,.8), 0 0 26px color-mix(in srgb, var(--ac) 40%, transparent); display: none; pointer-events: auto; z-index: 6; }
+  #sbPanel.in { animation: sbPin .3s steps(4); } @keyframes sbPin { from { transform: translateY(60px); opacity: 0 } to { transform: none; opacity: 1 } }
+  #sbPanel.out { animation: sbPout .25s steps(3) forwards; } @keyframes sbPout { to { transform: translateY(80px); opacity: 0 } }
+  #sbQ { font: 14px/1.5 'Press Start 2P', monospace; color: #f4f4ff; margin-bottom: 6px; text-shadow: 2px 2px 0 #000; height: 24px; overflow: hidden; white-space: nowrap; }
+  #sbQ span { color: var(--ac); }
+  #sbOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; }
+  .sbOpt { display: flex; align-items: center; gap: 12px; padding: 0 12px; height: 33px; background: #05050a; color: #fff; border: 4px solid #596077; font: bold 17px 'Courier New', monospace; cursor: pointer; text-align: left; }
+  .sbOpt b { font: 12px 'Press Start 2P', monospace; color: var(--ac); width: 20px; }
+  .sbOpt:hover:not(.lock) { border-color: var(--ac); background: #12121c; }
+  .sbOpt.good { border-color: #5dff7a; background: #07260d; } .sbOpt.bad { border-color: #ff4455; background: #2a060b; } .sbOpt.lock { cursor: default; } .sbOpt.gone { visibility: hidden; }
+  #sbOpts.few .sbOpt { height: 42px; font-size: 20px; }
+  #sbSay { position: absolute; left: 22px; right: 22px; bottom: 6px; font: 10px 'Press Start 2P', monospace; color: #ff8a8a; text-align: center; display: none; }
+  #sbEnd { position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
+  .shard { position: absolute; width: 9px; height: 9px; background: #ff1a1a; z-index: 7; pointer-events: none; }
+  #stage.sboss { --bg1: #000; --bg2: #000; --line: #8a93b8; --acc: #cfd8ff; background: #000 !important; }
+  #stage.sboss::after { box-shadow: inset 0 0 220px 70px rgba(0,0,0,.9) !important; }
+  #stage.sboss #hud, #stage.sboss #deco { display: none !important; }
+  `;
+  function injectCss() { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); }
+  function heartCv(px, col) { const c = document.createElement('canvas'); c.width = 7 * px; c.height = 7 * px; const g = c.getContext('2d'); g.fillStyle = col; HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') g.fillRect(x * px, y * px, px, px); })); return c; }
+
+  function build(api) {
+    injectCss();
+    if (built && $('sboss')) return;
+    built = true;
+    const b = document.createElement('div'); b.id = 'sboss';
+    b.innerHTML =
+      '<div id="sbWrap">' +
+      '<div class="sbBg" id="sbBgA"></div><div class="sbBg" id="sbBgB" style="opacity:0"></div><div id="sbBgFx"></div>' +
+      '<div id="sbSans"><video id="sbVa" muted playsinline preload="auto"></video><video id="sbVb" muted playsinline preload="auto" style="opacity:0"></video></div>' +
+      '<canvas id="sbDust" width="1280" height="460"></canvas>' +
+      '<img id="sbGas" src="' + A('gaster.png') + '" alt="">' +
+      '<div id="sbSansFx"></div>' +
+      '<video id="sbSlash" muted playsinline preload="auto"></video>' +
+      '<div id="sbBox"></div><div id="sbHeart" class="beat"><canvas width="21" height="21"></canvas></div>' +
+      '<div id="sbBub" class="r"></div><div id="sbCap"></div>' +
+      '<div id="sbBlack"></div></div>' +
+      '<div id="sbVig"></div>' +
+      '<div id="sbHp"><div class="nm"><span>SANS</span><span id="sbPhase">PHASE 1 / 4</span></div><div class="bar"><i></i></div></div>' +
+      '<div id="sbPl"><div class="lb"><span>CHARA</span><span>LV 19</span><span>HP</span><div class="hb"><i></i></div><span id="sbHpN">15 / 15</span></div></div>' +
+      '<div id="sbLeg">RIGHT ANSWER<br>= HIT SANS<br><br>WRONG ANSWER<br>= BLASTER ON YOUR HEART<br><br>KEYS: A-H ANSWER<br>1 SHIELD, 2 HINT</div>' +
+      '<div id="sbIt">' +
+      '<button class="sbItem" id="sbShield" type="button">' + SHIELD_SVG + '<span><b>[1] SHIELD</b>+3 HP</span></button>' +
+      '<button class="sbItem" id="sbHint" type="button">' + HINT_SVG + '<span><b>[2] HINT</b>-HALF WRONG</span></button></div>' +
+      '<div id="sbPanel"><div id="sbQ"></div><div id="sbOpts"></div><div id="sbSay"></div></div>' +
+      '<div id="sbFx"></div><div id="sbRed"></div><div id="sbFlash"></div><div id="sbEnd"></div>';
+    api.stage.appendChild(b);
+    const hc = $('sbHeart').querySelector('canvas').getContext('2d'); hc.fillStyle = '#ff1a1a'; HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') hc.fillRect(x * 3, y * 3, 3, 3); }));
+  }
+
+  // ---------- nạp trước ----------
+  function warm() {
+    if (warmP) return warmP;
+    const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm']);
+    warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
+    ['gaster.png', 'blaster.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
+    return warmP;
+  }
+  async function loadSounds(api) {
+    if (!R.snd) R.snd = {};
+    if (!api.ctx()) return;
+    await Promise.all(Object.keys(SOUND).map((k) => R.snd[k] ? 0 : api.loadBuf(A(SOUND[k])).then((b) => { R.snd[k] = b; }).catch(() => {})));
+  }
+  const SFX = (name, rate, vol) => { try { return R.snd && R.snd[name] ? R.api.sfxX(R.snd[name], rate, vol) : null; } catch (e) { return null; } };
+  function loopFrom(el, t) { try { el.addEventListener('ended', () => { try { el.currentTime = t; el.play(); } catch (e) {} }); } catch (e) {} }
+  const wait = async (ms) => { await R.api.sleep(ms); R.api.chk(R.t); };
+
+  // ---------- video Sans (hai lớp để chuyển clip không bị chớp đen) ----------
+  async function setClip(name, o) {
+    o = o || {};
+    const c = CL[name], cur = R.vcur || 'sbVa', nxtId = cur === 'sbVa' ? 'sbVb' : 'sbVa';
+    const nv = $(nxtId), ov = $(cur);
+    nv.loop = !!o.loop; nv.playbackRate = o.rate || 1;
+    nv.style.width = (c.w * S) + 'px'; nv.style.height = (c.h * S) + 'px';
+    nv.style.left = (CX - 150 * S) + 'px'; nv.style.top = (TOP + c.dy * S) + 'px';
+    nv.src = blobs[c.f] || A(c.f);
+    await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; nv.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { nv.load(); } catch (e) {} });
+    R.api.chk(R.t);
+    try { nv.currentTime = 0; await nv.play(); } catch (e) {}
+    nv.style.opacity = '1'; ov.style.opacity = '0'; setTimeout(() => { if (R && R.vcur !== cur) { try { ov.pause(); } catch (e) {} } }, 200);
+    R.vcur = nxtId; R.clip = name;
+    return nv;
+  }
+  const VID = () => $(R.vcur || 'sbVa');
+  const ended = (v) => new Promise((res) => { if (v.ended) return res(); v.addEventListener('ended', () => res(), { once: true }); setTimeout(res, (v.duration || 10) * 1000 / (v.playbackRate || 1) + 800); });
+  async function playOnce(name, o) { const v = await setClip(name, Object.assign({ loop: false }, o)); await ended(v); R.api.chk(R.t); return v; }
+
+  // ---------- hiệu ứng ----------
+  function shake(ms, amp) { const w = $('sbWrap'); w.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(' + amp + 'px,' + -amp / 2 + 'px)' }, { transform: 'translate(' + -amp + 'px,' + amp / 2 + 'px)' }, { transform: 'translate(' + amp / 2 + 'px,' + amp + 'px)' }, { transform: 'translate(0,0)' }], { duration: ms, easing: 'steps(8)' }); }
+  function flash(op, ms) { $('sbFlash').animate([{ opacity: op }, { opacity: 0 }], { duration: ms || 300 }); }
+  function floatText(txt, x, y, col, size) { const d = document.createElement('div'); d.className = 'ft'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.color = col || '#fff'; if (size) d.style.fontSize = size + 'px'; $('sbFx').appendChild(d); setTimeout(() => d.remove(), 1100); }
+  function word(txt, x, y) { const d = document.createElement('div'); d.className = 'word'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; $('sbFx').appendChild(d); setTimeout(() => d.remove(), 1200); }
+  function stagePos(el) { const st = R.api.stage.getBoundingClientRect(), k = st.width / 1280, r = el.getBoundingClientRect(); return { x: (r.left - st.left) / k, y: (r.top - st.top) / k, w: r.width / k, h: r.height / k }; }
+
+  function setBg(i, instant) {
+    const p = PH[i], a = $('sbBgA'), b = $('sbBgB'), top = R.bgTop === 'A' ? b : a, bot = top === a ? b : a;
+    top.style.transition = instant ? 'none' : ''; top.style.background = p.bg; top.style.opacity = '1'; bot.style.transition = instant ? 'none' : ''; bot.style.opacity = '0';
+    R.bgTop = top === a ? 'A' : 'B'; $('sboss').style.setProperty('--ac', p.ac);
+    const fx = $('sbBgFx'); fx.innerHTML = '';
+    const add = (css, kf, dur, delay, rep) => { const e = document.createElement('i'); e.style.cssText = css; fx.appendChild(e); e.animate(kf, { duration: dur, delay, iterations: rep || Infinity, easing: 'linear' }); };
+    for (let k = 0; k < 26; k++) {
+      const x = rnd(1280);
+      if (i === 0) add('left:' + x + 'px;top:' + rnd(720) + 'px;width:3px;height:3px;background:rgba(210,220,255,.55);', [{ transform: 'translate(0,0)', opacity: 0 }, { opacity: .8, offset: .3 }, { transform: 'translate(' + (rnd(60) - 30) + 'px,-90px)', opacity: 0 }], 4000 + rnd(4000), -rnd(5000));
+      else if (i === 1) add('left:' + x + 'px;top:740px;width:4px;height:4px;background:#ff9a3c;box-shadow:0 0 8px #ff7a1c;', [{ transform: 'translate(0,0)', opacity: 0 }, { opacity: 1, offset: .15 }, { transform: 'translate(' + (rnd(120) - 60) + 'px,-780px)', opacity: 0 }], 5000 + rnd(4000), -rnd(8000));
+      else if (i === 2) { if (k < 14) add('left:0;top:' + rnd(720) + 'px;width:1280px;height:' + (2 + rnd(6)) + 'px;background:rgba(' + (k % 2 ? '120,255,230' : '190,110,255') + ',.14);', [{ opacity: 0, transform: 'translateX(0)' }, { opacity: 1, offset: .08 }, { opacity: 0, offset: .14 }, { opacity: 0, transform: 'translateX(' + (rnd(80) - 40) + 'px)' }], 1600 + rnd(2500), -rnd(3000)); }
+      else add('left:' + x + 'px;top:-20px;width:3px;height:' + (6 + rnd(10)) + 'px;background:rgba(255,60,80,.7);', [{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .1 }, { transform: 'translateY(760px)', opacity: .2 }], 1800 + rnd(1800), -rnd(3000));
+    }
+    if (i === 3) add('left:0;top:0;width:1280px;height:720px;background:radial-gradient(circle at 50% 40%, rgba(255,40,60,.22), transparent 60%);', [{ opacity: .3 }, { opacity: 1 }, { opacity: .3 }], 1400, 0);
+  }
+  function setPhaseUi(i) { $('sbPhase').textContent = 'PHASE ' + (i + 1) + ' / 4'; R.ph = i; }
+  function setSansHp(pct) { $('sbHp').querySelector('.bar i').style.width = pct + '%'; }
+  function drawHp() {
+    const hp = Math.max(0, R.hp), i = $('sbPl').querySelector('.hb i'), over = hp > HP_MAX;
+    i.style.width = Math.min(100, hp / Math.max(HP_MAX, hp) * 100) + '%'; i.className = over ? 'ov' : '';
+    $('sbHpN').textContent = hp + ' / ' + HP_MAX;
+  }
+  function updItems() {
+    $('sbShield').classList.toggle('used', R.shieldUsed); $('sbHint').classList.toggle('used', R.hintUsed);
+    $('sbShield').querySelector('span').innerHTML = R.shieldUsed ? '<b>[1] SHIELD</b>USED' : '<b>[1] SHIELD</b>+3 HP';
+    $('sbHint').querySelector('span').innerHTML = R.hintUsed ? '<b>[2] HINT</b>USED' : '<b>[2] HINT</b>-HALF WRONG';
+  }
+  function showHud(on) { ['sbHp', 'sbPl', 'sbIt', 'sbLeg'].forEach((id) => { $(id).style.opacity = on ? '1' : '0'; }); }
+
+  // ---------- lời thoại ----------
+  async function bubble(text, o) {
+    o = o || {};
+    const b = $('sbBub'); b.className = (o.side || 'r') + (o.g ? ' g' : '');
+    if ((o.side || 'r') === 'r') { b.style.left = o.x != null ? o.x + 'px' : '872px'; b.style.top = (o.y != null ? o.y : 150) + 'px'; } else { b.style.left = o.x != null ? o.x + 'px' : '640px'; b.style.top = (o.y != null ? o.y : 110) + 'px'; }
+    b.style.width = o.g ? '420px' : ''; b.style.display = 'block'; b.textContent = '';
+    const snd = o.g ? 'gtalk' : 'talk';
+    for (let i = 0; i < text.length; i++) {
+      b.textContent = text.slice(0, i + 1);
+      if (i % 2 === 0 && text[i] !== ' ') SFX(snd, o.g ? 1 : 1 + (rnd(5) - 2) * .03, .8);
+      await R.api.sleep(o.g ? 55 : 34); R.api.chk(R.t);
+    }
+    await wait(o.hold || (500 + text.length * 22));
+    if (!o.keep) b.style.display = 'none';
+  }
+  async function caption(text, hold, y) {
+    const c = $('sbCap'); c.style.top = (y != null ? y : 560) + 'px'; c.style.display = 'block'; c.textContent = '';
+    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (i % 2 === 0 && text[i] !== ' ') SFX('talk', .8 + rnd(3) * .05, .5); await R.api.sleep(30); R.api.chk(R.t); }
+    await wait(hold || (700 + text.length * 22)); c.style.display = 'none';
+  }
+  async function talk(who, text) { R.api.talker(who); await R.api.say(text, R.t); R.api.hideDlg(); R.api.chk(R.t); }
+
+  // ---------- trái tim ----------
+  function heartHit() { const c = $('sbHeart').querySelector('canvas'); c.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'steps(1)' }); }
+  function heartBreak() {                                   // hết máu: trái tim nứt làm đôi rồi vỡ vụn
+    const h = $('sbHeart'), fx = $('sbFx'); h.style.visibility = 'hidden';
+    const mk = (clip, dx) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:' + (HX - 16) + 'px;top:' + (HY - 16) + 'px;width:32px;height:32px;clip-path:' + clip + ';filter:drop-shadow(0 0 8px rgba(255,30,30,.9));z-index:7'; const c = heartCv(3, '#ff1a1a'); c.style.cssText = 'width:100%;height:100%;image-rendering:pixelated'; d.appendChild(c); fx.appendChild(d); return d; };
+    const L = mk('polygon(0 0, 52% 0, 40% 30%, 58% 55%, 44% 100%, 0 100%)'), Rr = mk('polygon(52% 0, 100% 0, 100% 100%, 44% 100%, 58% 55%, 40% 30%)');
+    L.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,0)' }, { transform: 'translate(3px,0)' }, { transform: 'translate(-3px,0)' }, { transform: 'translate(0,0)' }], { duration: 600, easing: 'steps(6)' });
+    return new Promise((res) => setTimeout(() => {
+      SFX('brk');
+      L.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(-26px,26px) rotate(-26deg)', opacity: 0 }], { duration: 1100, easing: 'ease-in', fill: 'forwards' });
+      Rr.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(26px,30px) rotate(26deg)', opacity: 0 }], { duration: 1100, easing: 'ease-in', fill: 'forwards' });
+      for (let i = 0; i < 8; i++) {
+        const d = document.createElement('div'); d.className = 'shard'; d.style.left = HX + 'px'; d.style.top = HY + 'px'; fx.appendChild(d);
+        const a = Math.PI * 2 * i / 8 + Math.random() * .5, r = 90 + rnd(120);
+        d.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * r + 'px,' + (Math.sin(a) * r + 200) + 'px) rotate(' + rnd(360) + 'deg)', opacity: 0 }], { duration: 1100 + rnd(400), easing: 'cubic-bezier(.2,.6,.6,1)' }).onfinish = () => d.remove();
+      }
+      setTimeout(() => { L.remove(); Rr.remove(); res(); }, 1300);
+    }, 650));
+  }
+
+  // ---------- Gaster Blaster bắn vào tim (đáp án sai) ----------
+  const BLS = [                                             // mỗi phase: danh sách [hướng, độ trễ ms]
+    [['L', 0], ['R', 250]],
+    [['L', 0], ['R', 220], ['T', 560]],
+    [['L', 0], ['T', 260], ['R', 520], ['B', 780]],
+    [['L', 0], ['T', 160], ['R', 320], ['B', 480], ['L', 640]]
+  ];
+  async function attack() {
+    const ph = R.ph, list = BLS[ph], fx = $('sbFx'), done = [];
+    SFX('alarm', 1.4, .45);
+    $('sbBox').style.borderColor = '#ff4455'; $('sbBox').style.boxShadow = '0 0 28px rgba(255,60,80,.7)';
+    list.forEach(([dir, dl], idx) => done.push((async () => {
+      await R.api.sleep(dl); if (!R) return;
+      const bl = document.createElement('img'); bl.className = 'sbBl'; bl.src = A('blaster.png');
+      const tlt = idx % 2 ? 22 : -22;
+      let cx, cy, rot, bw, bh, bx, by;                      // cx,cy = tâm tia; miệng blaster = điểm đầu tia
+      if (dir === 'L') { rot = -90; cx = 350; cy = HY + (idx % 3 - 1) * 8; bl.style.left = (cx - 90 - 55) + 'px'; bl.style.top = (cy - 75) + 'px'; bx = cx; by = cy - 34; bw = 1280 - cx; bh = 68; }
+      else if (dir === 'R') { rot = 90; cx = 930; cy = HY + (idx % 3 - 1) * 8; bl.style.left = (cx + 90 - 55) + 'px'; bl.style.top = (cy - 75) + 'px'; bx = 0; by = cy - 34; bw = cx; bh = 68; }
+      else if (dir === 'T') { rot = 0; cx = HX + (idx % 2 ? 14 : -14); cy = 150; bl.style.left = (cx - 55) + 'px'; bl.style.top = (cy - 150 - 28) + 'px'; bx = cx - 34; by = cy - 28; bw = 68; bh = 720 - cy + 28; }
+      else { rot = 180; cx = HX; cy = 600; bl.style.left = (cx - 55) + 'px'; bl.style.top = (cy) + 'px'; bx = cx - 34; by = 0; bw = 68; bh = cy; }
+      bl.style.transform = 'rotate(' + rot + 'deg) scale(0)'; fx.appendChild(bl);
+      bl.animate([{ transform: 'rotate(' + rot + 'deg) scale(0)' }, { transform: 'rotate(' + rot + 'deg) scale(1.15)', offset: .6 }, { transform: 'rotate(' + rot + 'deg) scale(1)' }], { duration: 380, easing: 'steps(6)', fill: 'forwards' });
+      SFX('blast', 1, .8);
+      await R.api.sleep(620);
+      const bm = document.createElement('div'); bm.className = 'sbBeam'; bm.style.left = bx + 'px'; bm.style.top = by + 'px'; bm.style.width = bw + 'px'; bm.style.height = bh + 'px';
+      const horiz = dir === 'L' || dir === 'R'; bm.style.transformOrigin = horiz ? (dir === 'L' ? '0 50%' : '100% 50%') : (dir === 'T' ? '50% 0' : '50% 100%');
+      fx.appendChild(bm);
+      const kf = (s) => horiz ? 'scaleY(' + s + ')' : 'scaleX(' + s + ')';
+      bm.animate([{ transform: kf(0), opacity: 1 }, { transform: kf(1.25), opacity: 1, offset: .15 }, { transform: kf(1), opacity: 1, offset: .6 }, { transform: kf(0), opacity: 0 }], { duration: 620, easing: 'ease-out' }).onfinish = () => bm.remove();
+      bl.animate([{ transform: 'rotate(' + rot + 'deg) scale(1) translate(0,0)' }, { transform: 'rotate(' + rot + 'deg) scale(1.1) translate(0,-8px)' }, { transform: 'rotate(' + rot + 'deg) scale(0)' }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).onfinish = () => bl.remove();
+    })()));
+    await R.api.sleep(Math.max(...list.map((x) => x[1])) + 760); R.api.chk(R.t);
+    // trúng tim
+    const dmg = DMG[ph]; R.hp -= dmg; drawHp(); heartHit(); SFX('dmg'); SFX('hit', 1, .6); shake(420, 10);
+    $('sbRed').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560 }); flash(.35, 220);
+    floatText('-' + dmg, HX, HY - 54, '#ff4455', 28);
+    await Promise.all(done); await wait(450);
+    $('sbBox').style.borderColor = '#fff'; $('sbBox').style.boxShadow = '';
+  }
+
+  // ---------- chém Sans ----------
+  async function slashOnSans(opt) {
+    opt = opt || {};
+    const v = $('sbSlash'); v.src = blobs['sb-slash.webm'] || A('sb-slash.webm');
+    const cxp = opt.x != null ? opt.x : CX, cyp = opt.y != null ? opt.y : 190;
+    v.style.left = (cxp - 240) + 'px'; v.style.top = (cyp - 238) + 'px'; v.style.transform = 'rotate(' + (opt.rot || 0) + 'deg)'; v.style.filter = opt.glitch ? 'hue-rotate(140deg) saturate(2)' : '';
+    v.style.display = 'block'; try { v.currentTime = 0; await v.play(); } catch (e) {}
+    SFX('slash'); await wait(opt.ms || 520);
+    if (opt.keep !== true) { v.style.display = 'none'; try { v.pause(); } catch (e) {} }
+  }
+  async function dodge() {                                  // Sans né: bóng mờ trượt ngang, chữ MISS
+    const sv = VID(), ghost = sv.cloneNode(false); ghost.removeAttribute('id'); ghost.muted = true; ghost.style.opacity = '.55'; ghost.style.filter = 'brightness(.8)'; ghost.currentTime = sv.currentTime; ghost.play().catch(() => {}); sv.parentNode.appendChild(ghost);
+    const sgn = Math.random() < .5 ? -1 : 1;
+    slashOnSans({ ms: 480 });
+    sv.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (130 * sgn) + 'px)', offset: .25 }, { transform: 'translateX(' + (130 * sgn) + 'px)', offset: .75 }, { transform: 'translateX(0)' }], { duration: 900, easing: 'ease-out' });
+    ghost.animate([{ opacity: .6 }, { opacity: 0 }], { duration: 700 }).onfinish = () => ghost.remove();
+    await wait(260); word('MISS', CX, 330); await wait(700);
+  }
+  function hurtSans(pct) {
+    setSansHp(pct); const sv = VID();
+    sv.animate([{ filter: 'brightness(3) saturate(.3)' }, { filter: 'none' }], { duration: 360 }); shake(380, 8);
+    floatText('99999', CX, 80, '#ff2a3a', 26);
+  }
+
+  // ---------- phần thân câu hỏi ----------
+  function nextQ() {
+    const B = R.api.BOSS;
+    if (!R.bag.length) { R.bag = R.api.shuffle(B.map((_, i) => i)); if (R.lastQ != null && R.bag[R.bag.length - 1] === R.lastQ) R.bag.reverse(); }
+    const i = R.bag.pop(); R.lastQ = i; return B[i];
+  }
+  function showPanel(q) {
+    const n = NOPT[R.ph], list = R.api.shuffle([{ t: q.a, ok: true }].concat(q.x.slice(0, n - 1).map((x) => ({ t: x, ok: false }))));
+    $('sbQ').textContent = q.q; $('sbOpts').innerHTML = ''; $('sbOpts').className = n <= 5 ? 'few' : '';
+    $('sbSay').style.display = 'none';
+    const P = $('sbPanel'); P.style.display = 'block'; P.classList.remove('out'); P.classList.add('in');
+    list.forEach((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sbOpt'; b.innerHTML = '<b>' + 'ABCDEFGH'[i] + '</b>'; b.appendChild(document.createTextNode(o.t)); b._ok = o.ok; $('sbOpts').appendChild(b); });
+  }
+  async function hidePanel() { const P = $('sbPanel'); if (P.style.display === 'none') return; P.classList.add('out'); await wait(260); P.style.display = 'none'; }
+  function waitChoice() {
+    return new Promise((res) => {
+      const btns = [...document.querySelectorAll('#sbOpts .sbOpt')];
+      const done = (b) => { if (R.busy || b.classList.contains('gone')) return; R.busy = true; document.removeEventListener('keydown', kd, true); btns.forEach((x) => x.classList.add('lock')); res(b); };
+      const kd = (e) => {
+        if (R.busy || e.repeat) return;
+        const k = e.key.toUpperCase(), i = 'ABCDEFGH'.indexOf(k);
+        if (k.length === 1 && i >= 0 && i < btns.length) { done(btns[i]); e.stopPropagation(); }
+        else if (k === '1') { useShield(); e.stopPropagation(); } else if (k === '2') { useHint(); e.stopPropagation(); }
+      };
+      document.addEventListener('keydown', kd, true); R.kd = kd;
+      btns.forEach((b) => b.addEventListener('click', () => done(b)));
+    });
+  }
+  function useShield() { if (!R || R.shieldUsed || R.busy || !R.ready) return; R.shieldUsed = true; R.hp += 3; drawHp(); updItems(); SFX('hit', 1.4, .5); const p = stagePos($('sbPl')); floatText('+3 HP', p.x + 150, p.y + 50, '#5dff7a', 18); }
+  function useHint() {
+    if (!R || R.hintUsed || R.busy || !R.ready) return; R.hintUsed = true; updItems(); SFX('hit', 1.8, .5);
+    const bad = [...document.querySelectorAll('#sbOpts .sbOpt')].filter((b) => !b._ok), k = Math.floor(bad.length / 2);
+    R.api.shuffle(bad).slice(0, k).forEach((b) => { b.classList.add('gone'); });
+    const p = stagePos($('sbIt')); floatText('-' + k + ' WRONG', p.x + 110, p.y + 110, '#ffd23c', 16);
+  }
+  // hỏi tới khi đúng; sai thì bị bắn. trả về 'ok' hoặc 'lose'
+  async function askUntilRight() {
+    for (;;) {
+      const q = nextQ(); R.busy = false; R.ready = false; showPanel(q); await wait(320); R.ready = true;
+      const btn = await waitChoice(); R.api.chk(R.t); R.ready = false;
+      if (btn._ok) { btn.classList.add('good'); R.api.sfxX(R.api.snd('ok')); await wait(450); await hidePanel(); return 'ok'; }
+      btn.classList.add('bad'); R.api.sfxX(R.api.snd('nuh'));
+      [...document.querySelectorAll('#sbOpts .sbOpt')].forEach((b) => { if (b._ok) b.classList.add('good'); });
+      const sy = $('sbSay'); sy.textContent = 'Correct answer: ' + q.a; sy.style.display = 'block';
+      await wait(1100); await hidePanel();
+      await attack();
+      if (R.hp <= 0) return 'lose';
+    }
+  }
+
+  // ---------- Sans tan thành bụi (từ trên xuống) ----------
+  async function dustAway(dur) {
+    const sv = VID(), cv = $('sbDust'), g = cv.getContext('2d', { willReadFrequently: true }), c = CL[R.clip];
+    const w = Math.round(c.w * S), h = Math.round(c.h * S), ox = Math.round(CX - 150 * S), oy = Math.round(TOP + c.dy * S);
+    g.clearRect(0, 0, 1280, 460); g.imageSmoothingEnabled = false; g.drawImage(sv, ox, oy, w, h);
+    let img; try { img = g.getImageData(ox, oy, w, h); } catch (e) { sv.style.opacity = '0'; await wait(800); return; }
+    g.clearRect(0, 0, 1280, 460); sv.pause(); sv.style.opacity = '0';
+    const P = [], step = 2;
+    for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) { const i = (y * w + x) * 4, l = img.data[i] + img.data[i + 1] + img.data[i + 2]; if (l > 150) P.push({ x: ox + x, y: oy + y, r: img.data[i], gg: img.data[i + 1], b: img.data[i + 2], d: (y / h) * dur * .75 + Math.random() * 160, vx: 25 + Math.random() * 110, vy: -50 + Math.random() * 40 }); }
+    const t0 = performance.now(); let last = t0;
+    await new Promise((res) => {
+      const f = (now) => {
+        if (!R) return res(); const e = now - t0; g.clearRect(0, 0, 1280, 460);
+        let alive = 0;
+        for (const p of P) { const te = e - p.d; if (te < 0) { g.fillStyle = 'rgb(' + p.r + ',' + p.gg + ',' + p.b + ')'; g.fillRect(p.x, p.y, step, step); alive++; continue; } const k = te / 1100; if (k >= 1) continue; alive++; g.globalAlpha = 1 - k; g.fillStyle = 'rgb(' + p.r + ',' + p.gg + ',' + p.b + ')'; g.fillRect(p.x + p.vx * te / 1000, p.y + p.vy * te / 1000 + 14 * k * k * 30, step, step); }
+        g.globalAlpha = 1; if (!alive) return res(); R.raf = requestAnimationFrame(f);
+      };
+      R.raf = requestAnimationFrame(f);
+    });
+    g.clearRect(0, 0, 1280, 460);
+  }
+
+  // ======================= các phase =======================
+  async function phase1() {
+    setPhaseUi(0); setSansHp(100); R.music = R.api.musicPlay('sb1', .55, true);
+        await bubble('heh. so you finally made it.'); await bubble('...well. let\'s see what you\'ve got, kid.');
+    showHud(true); R.ready = false; await wait(500);
+    if (await askUntilRight() === 'lose') return 'lose';
+    await dodge(); await bubble('nope.', { hold: 500 });
+    if (await askUntilRight() === 'lose') return 'lose';
+    // chém trúng: Sans bị đánh rồi ngồi gục xuống
+    R.music = R.api.musicPlay('sbs', .55, false);
+    const hv = await setClip('p1_hit', { loop: false });
+    setTimeout(() => { if (R) SFX('slash'); }, 1900); setTimeout(() => { if (R) { SFX('hit'); shake(420, 9); } }, 3900);
+    await ended(hv); R.api.chk(R.t); setSansHp(75);
+    await setClip('p1_sit', { loop: true });
+    for (const ln of ['...huh.', 'look at that.', 'i can tell by the look in your eyes that this isn\'t your first time.', '...heh. guess it\'s about time i got serious, kiddo.']) await bubble(ln);
+    return 'ok';
+  }
+  async function phase2() {
+    flash(1, 700); setPhaseUi(1); setBg(1); setSansHp(75); R.music = R.api.musicPlay('sb2', .55, true);
+    await setClip('p2_idle', { loop: true });
+    await caption('* Sans is dead serious now.', 900);
+    await bubble('don\'t you get bored of this schtick?');
+    if (await askUntilRight() === 'lose') return 'lose';
+    // Sans chặn bằng khúc xương
+    slashOnSans({ ms: 360 }); await wait(260); SFX('hit', .8); word('BLOCKED', CX, 330); flash(.4, 260); shake(300, 7);
+    await wait(900); startSweat(); await bubble('...tch. not bad.');
+    if (await askUntilRight() === 'lose') return 'lose';
+    // chém bị lỗi, Sans ngồi gục xuống
+    await slashOnSans({ glitch: true, ms: 420 }); SFX('erro'); glitchScreen(900); await wait(500); stopSweat();
+    await setClip('p2_sit', { loop: true }); hurtSans(50); await wait(500);
+    for (const ln of ['who am i kidding...', 'even if i tried harder, i still can\'t beat you.', 'you won\'t stop until you finish your "good ending", will you?', 'i\'ve given up hope... i have failed to stop you.', 'sorry everyone. guess i\'m still that lazy skeleton after all.']) await bubble(ln);
+    $('sbSans').style.opacity = '0'; await wait(1400);
+    return 'ok';
+  }
+  function startSweat() {
+    stopSweat(); const fx = $('sbSansFx'), c = CL.p2_idle;
+    R.sweat = [[-34, 96], [-6, 82], [30, 98]].map(([dx, dy], i) => {
+      const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:6px;height:11px;background:#000;border-radius:3px 3px 3px 3px;left:' + (CX + dx * 1.1) + 'px;top:' + (TOP + c.dy * S + dy * S * .7) + 'px;box-shadow:0 0 0 2px #000;transform:rotate(18deg)';
+      fx.appendChild(d); d.animate([{ transform: 'rotate(18deg) translateY(0)', opacity: 0 }, { opacity: 1, offset: .2 }, { transform: 'rotate(18deg) translateY(30px)', opacity: 1, offset: .8 }, { opacity: 0, transform: 'rotate(18deg) translateY(36px)' }], { duration: 1800 + i * 300, iterations: Infinity, delay: i * 420 }); return d;
+    });
+  }
+  function stopSweat() { (R.sweat || []).forEach((d) => d.remove()); R.sweat = []; }
+  function glitchScreen(ms) {
+    const w = $('sbWrap'), t0 = performance.now();
+    (function f(now) { if (!R) return; const e = now - t0; if (e > ms) { w.style.transform = ''; w.style.filter = ''; return; } w.style.transform = 'translate(' + (rnd(30) - 15) + 'px,' + (rnd(8) - 4) + 'px) skewX(' + (rnd(10) - 5) + 'deg)'; w.style.filter = Math.random() < .5 ? 'hue-rotate(' + rnd(360) + 'deg) contrast(1.4)' : ''; R.graf = requestAnimationFrame(f); })(t0);
+  }
+  async function phase3() {
+    // Sans tan biến, Gaster hiện ở góc màn hình; nhạc phase 3 bắt đầu
+    setPhaseUi(2); setBg(2); R.music = R.api.musicPlay('sb3', .55, false); loopFrom(R.music, 24);
+    await wait(900);
+    const g = $('sbGas'); g.style.opacity = '1'; g.animate([{ filter: 'brightness(.05)', opacity: 0 }, { filter: 'brightness(.35)', opacity: 1, offset: .35 }, { filter: 'brightness(1)', opacity: 1 }], { duration: 2600, fill: 'forwards' });
+    await wait(2200);
+    await bubble('Finally. I have been connected once more.', { side: 'l', g: 1, x: 600, y: 150 });
+    await bubble('It\'s been so long since I felt so... alive.', { side: 'l', g: 1, x: 600, y: 150 });
+    SFX('gvan'); flash(1, 700); glitchScreen(500); await wait(260);
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+    $('sbSans').style.opacity = '1';
+    const iv = await setClip('p3_intro', { loop: false }); R.api.chk(R.t); setSansHp(50);
+    const lines = ['I\'ve been waiting for so long to meet you...', '...Anomaly.', 'Just for this one chance to finally face you.', 'It\'s time for your "game" to come to a close...'];
+    for (const ln of lines) await bubble(ln, { g: 1, hold: 600 });
+    await caption('Can you imagine it? A world in which everything is at peace.', 1100);
+    await ended(iv); R.api.chk(R.t);
+    await setClip('p3_idle', { loop: true }); await wait(400);
+    showHud(true);
+    if (await askUntilRight() === 'lose') return 'lose';
+    await dodge(); await bubble('Hmph.', { g: 1, hold: 400 });
+    if (await askUntilRight() === 'lose') return 'lose';
+    // chém lần hai: vết chém thứ hai tạo thành chữ X, Sans tan biến
+    const xv = await setClip('p3_x', { loop: false }); setTimeout(() => { if (R) SFX('slash'); }, 1300); setTimeout(() => { if (R) { SFX('hit'); shake(380, 8); } }, 1900); setSansHp(25);
+    await ended(xv); R.api.chk(R.t); $('sbSans').style.opacity = '0';
+    return 'ok';
+  }
+  async function lastChance() {                             // màn đen: Sans nói "last chance"
+    showHud(false); R.api.musicStop(1.2); $('sbBlack').style.opacity = '1'; await wait(1400);
+    for (const ln of ['...heh.', 'so this is it.', 'i can\'t screw up this last chance i\'ve been given.']) await caption(ln, 700, 330);
+    await wait(500);
+  }
+  async function phase4() {
+    setPhaseUi(3); setBg(3, true); $('sbBlack').style.opacity = '0'; $('sbSans').style.opacity = '1';
+    R.music = R.api.musicPlay('sb4', .55, true);
+    await playOnce('p4_intro'); flash(.6, 500);
+    await setClip('p4_idle', { loop: true });
+    showHud(true); setSansHp(25); await wait(400);
+    await bubble('this is it. no more holding back.');
+    if (await askUntilRight() === 'lose') return 'lose';
+    await slashOnSans({ ms: 1100 }); hurtSans(12); await wait(300);
+    await bubble('...gh. not bad, kid.', { hold: 500 });
+    if (await askUntilRight() === 'lose') return 'lose';
+    // đòn cuối: hai vết chém chéo, Sans tan thành bụi
+    slashOnSans({ rot: -35, ms: 500 }); await wait(260); await slashOnSans({ rot: 35, ms: 1300 }); setSansHp(0); flash(.9, 600); shake(600, 12); SFX('bomb', 1, .5);
+    await wait(500); await dustAway(1800); await wait(500);
+    return 'ok';
+  }
+
+  // ======================= vào / ra =======================
+  async function run(api) {
+    R = { api, t: api.t, snd: null, bag: [], hp: HP_MAX, ph: 0, shieldUsed: false, hintUsed: false, busy: false, ready: false, vcur: 'sbVb', bgTop: 'B', music: null, sweat: [] };
+    build(api);
+    await Promise.all([loadSounds(api), warm()]);
+    api.chk(R.t);
+    api.stage.classList.remove('flo', 'evil', 'boss', 'dark', 'gas', 'qdark'); api.stage.classList.add('sboss');
+    $('sboss').style.display = 'block'; $('sbEnd').style.opacity = '0'; $('sbBlack').style.opacity = '0'; $('sbSans').style.opacity = '1';
+    $('sbHeart').style.visibility = 'visible'; $('sbBox').style.borderColor = '#fff';
+    $('sbShield').onclick = useShield; $('sbHint').onclick = useHint; drawHp(); updItems(); showHud(false); setBg(0, true);
+    // nhân vật bí ẩn giải thích luật (khung thoại của trang chính)
+    await setClip('p1_idle', { loop: true }); await api.fadeIn(500); api.chk(R.t);
+    await talk('q', 'That is SANS. And this time, he is not holding back.');
+    await talk('q', 'You have 15 HP. Answer his questions: a right answer attacks him, but a wrong answer lets a GASTER BLASTER hit your heart.');
+    await talk('q', 'He has 4 phases, and every phase needs 2 right answers. The more he is hurt, the more answers you have to choose from!');
+    await talk('q', 'The SHIELD gives you +3 HP, and the HINT removes half of the wrong answers. Each one can only be used once.');
+    await talk('q', 'Win and you get 1 candy. Lose, and there is no second try. Candy only shows up when the fight ends. Good luck!');
+    let r = await phase1(); if (r === 'ok') r = await phase2(); if (r === 'ok') r = await phase3(); if (r === 'ok') { await lastChance(); r = await phase4(); }
+    if (r === 'lose') {
+      R.api.musicStop(.6); await hidePanel(); showHud(false);
+      await wait(400); await heartBreak(); R.api.chk(R.t);
+      $('sbSans').style.opacity = '1'; await bubble('heh... that\'s it? ...see ya, kid.', { hold: 1400 });
+      await wait(400);
+      return { outcome: 'lose', candy: 0 };
+    }
+    R.api.musicStop(1.5); showHud(false); await wait(700);
+    await caption('... you... really did it.', 1000);
+    return { outcome: 'win', candy: 1 };
+  }
+
+  function cleanup() {
+    try { if (R) { cancelAnimationFrame(R.raf); cancelAnimationFrame(R.graf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
+    try {
+      const b = $('sboss'); if (b) {
+        b.style.display = 'none'; ['sbVa', 'sbVb', 'sbSlash'].forEach((id) => { try { $(id).pause(); } catch (e) {} });
+        $('sbPanel').style.display = 'none'; $('sbFx').innerHTML = ''; $('sbSansFx').innerHTML = ''; $('sbBub').style.display = 'none'; $('sbCap').style.display = 'none'; $('sbWrap').style.transform = ''; $('sbWrap').style.filter = '';
+        $('sbDust').getContext('2d').clearRect(0, 0, 1280, 460); $('sbGas').style.opacity = '0'; $('sbSlash').style.display = 'none'; $('sbBgFx').innerHTML = ''; ['sbHp', 'sbPl', 'sbIt', 'sbLeg'].forEach((id) => { $(id).style.opacity = '0'; });
+      }
+      const st = document.getElementById('stage'); if (st) st.classList.remove('sboss');
+    } catch (e) {}
+    try { if (R && R.api) R.api.musicStop(0); } catch (e) {}
+    R = null;
+  }
+  window.SansBoss = { run, cleanup, warm };
+})();
