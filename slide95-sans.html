@@ -319,7 +319,7 @@
 
 <script src="quiz-data.js?v=20261217c"></script>
 <script src="flowey-boss.js?v=8"></script>
-<script src="sans-boss.js?v=4"></script>
+<script src="sans-boss.js?v=5"></script>
 <script>
 (function () {
   'use strict';
@@ -1138,7 +1138,7 @@
   }
   function stopSrc(s) { try { if (s) s.stop(); } catch (e) {} }
   function bossApi(t) {
-    return { t, stage, BOSS: window.QUIZ_DATA.BOSS, shuffle, sleep, chk, alive, ctx: () => ctx, loadBuf, sfxX, snd: (n) => ({ ok: okBuf, nuh: nuhBuf, prize: prizeBuf })[n], say, hideDlg, talker, fadeIn, fadeOut, musicPlay, musicStop };
+    return { t, stage, BOSS: window.QUIZ_DATA.BOSS, shuffle, sleep, chk, alive, ctx: () => ctx, loadBuf, sfxX, snd: (n) => ({ ok: okBuf, nuh: nuhBuf, prize: prizeBuf })[n], say, hideDlg, talker, fadeIn, fadeOut, musicPlay, musicStop, blip: (ch, gas) => { const sv = speaker; speaker = gas ? 'gas' : 'sans'; try { voiceChar(ch); } finally { speaker = sv; } } };
   }
   async function floGame(t) {
     setSpeaker('sans'); speaker = 'flo'; $('dhead').style.visibility = 'hidden'; $('fHead').style.display = 'none'; setMusic('flo');

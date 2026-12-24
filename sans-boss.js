@@ -18,8 +18,9 @@
   const DMG = [2, 2, 3, 3];                                 // máu mất mỗi lần sai
   const CL = {                                              // clip Sans: file, rộng, cao, dịch dọc (đơn vị clip)
     p1_idle: { f: 'sb-p1_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
-    p1_hit: { f: 'sb-p1_hit.mp4', w: 270, h: 285, dy: 0 },
-    p1_sit: { f: 'sb-p1_sit.mp4', w: 270, h: 285, dy: 0 },
+    p1_sweat: { f: 'sb-p1_sweat.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
+    p1_hit: { f: 'sb-p1_hit.mp4', w: 270, h: 285, dy: 8 },
+    p1_sit: { f: 'sb-p1_sit.mp4', w: 270, h: 285, dy: 8 },
     p2_idle: { f: 'sb-p2_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
     p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 285, dy: 0 },
     p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
@@ -224,10 +225,9 @@
     const b = $('sbBub'); b.className = (o.side || 'r') + (o.g ? ' g' : '');
     if ((o.side || 'r') === 'r') { b.style.left = o.x != null ? o.x + 'px' : '872px'; b.style.top = (o.y != null ? o.y : 150) + 'px'; } else { b.style.left = o.x != null ? o.x + 'px' : '640px'; b.style.top = (o.y != null ? o.y : 110) + 'px'; }
     b.style.width = o.g ? '420px' : ''; b.style.display = 'block'; b.textContent = '';
-    const snd = o.g ? 'gtalk' : 'talk';
     for (let i = 0; i < text.length; i++) {
       b.textContent = text.slice(0, i + 1);
-      if (i % 2 === 0 && text[i] !== ' ') SFX(snd, o.g ? 1 : 1 + (rnd(5) - 2) * .03, .8);
+      if (text[i] !== ' ') R.api.blip(text[i], !!o.g);
       await R.api.sleep(o.g ? 55 : 34); R.api.chk(R.t);
     }
     await wait(o.hold || (500 + text.length * 22));
@@ -235,7 +235,7 @@
   }
   async function caption(text, hold, y) {
     const c = $('sbCap'); c.style.top = (y != null ? y : 560) + 'px'; c.style.display = 'block'; c.textContent = '';
-    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (i % 2 === 0 && text[i] !== ' ') SFX('talk', .8 + rnd(3) * .05, .5); await R.api.sleep(30); R.api.chk(R.t); }
+    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (text[i] !== ' ') R.api.blip(text[i], false); await R.api.sleep(30); R.api.chk(R.t); }
     await wait(hold || (700 + text.length * 22)); c.style.display = 'none';
   }
   async function talk(who, text) { R.api.talker(who); await R.api.say(text, R.t); R.api.hideDlg(); R.api.chk(R.t); }
@@ -403,11 +403,13 @@
     showHud(true); R.ready = false; await wait(500);
     if (await askUntilRight() === 'lose') return 'lose';
     await dodge(); await bubble('nope.', { hold: 500 });
+    await setClip('p1_sweat', { loop: true });                   // bắt đầu mệt, đổ mồ hôi (sprite thật trong part_01)
+    await wait(600);
     if (await askUntilRight() === 'lose') return 'lose';
-    // chém trúng: Sans bị đánh rồi ngồi gục xuống
+    // chém trúng: nhát chém rồi Sans gục xuống, lúc đó mới vào nhạc chuẩn bị sang phase 2
+    await slashOnSans({ ms: 420 }); SFX('hit', .9); flash(.5, 240); shake(420, 9);
     R.music = R.api.musicPlay('sbs', .55, false);
     const hv = await setClip('p1_hit', { loop: false });
-    setTimeout(() => { if (R) SFX('slash'); }, 1900); setTimeout(() => { if (R) { SFX('hit'); shake(420, 9); } }, 3900);
     await ended(hv); R.api.chk(R.t); setSansHp(75);
     await setClip('p1_sit', { loop: true });
     for (const ln of ['...huh.', 'look at that.', 'i can tell by the look in your eyes that this isn\'t your first time.', '...heh. guess it\'s about time i got serious, kiddo.']) await bubble(ln);
