@@ -17,13 +17,13 @@
   const NOPT = [4, 5, 6, 8];                                // số đáp án mỗi phase
   const DMG = [2, 2, 3, 3];                                 // máu mất mỗi lần sai
   const CL = {                                              // clip Sans: file, rộng, cao, dịch dọc (đơn vị clip)
-    p1_idle: { f: 'sb-p1_idle.mp4', w: 270, h: 285, dy: 0 },
+    p1_idle: { f: 'sb-p1_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
     p1_hit: { f: 'sb-p1_hit.mp4', w: 270, h: 285, dy: 0 },
     p1_sit: { f: 'sb-p1_sit.mp4', w: 270, h: 285, dy: 0 },
-    p2_idle: { f: 'sb-p2_idle.mp4', w: 300, h: 270, dy: 10 },
+    p2_idle: { f: 'sb-p2_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
     p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 285, dy: 0 },
     p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 300, h: 303, dy: 6 },
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
@@ -167,8 +167,9 @@
     const c = CL[name], cur = R.vcur || 'sbVa', nxtId = cur === 'sbVa' ? 'sbVb' : 'sbVa';
     const nv = $(nxtId), ov = $(cur);
     nv.loop = !!o.loop; nv.playbackRate = o.rate || 1;
-    nv.style.width = (c.w * S) + 'px'; nv.style.height = (c.h * S) + 'px';
-    nv.style.left = (CX - 150 * S) + 'px'; nv.style.top = (TOP + c.dy * S) + 'px';
+    const cs = c.s || S, cc = c.cx || 150;
+    nv.style.width = (c.w * cs) + 'px'; nv.style.height = (c.h * cs) + 'px';
+    nv.style.left = (CX - cc * cs) + 'px'; nv.style.top = (TOP + c.dy * cs) + 'px';
     nv.src = blobs[c.f] || A(c.f);
     await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; nv.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { nv.load(); } catch (e) {} });
     R.api.chk(R.t);
@@ -376,7 +377,7 @@
   // ---------- Sans tan thành bụi (từ trên xuống) ----------
   async function dustAway(dur) {
     const sv = VID(), cv = $('sbDust'), g = cv.getContext('2d', { willReadFrequently: true }), c = CL[R.clip];
-    const w = Math.round(c.w * S), h = Math.round(c.h * S), ox = Math.round(CX - 150 * S), oy = Math.round(TOP + c.dy * S);
+    const cs = c.s || S, cc = c.cx || 150, w = Math.round(c.w * cs), h = Math.round(c.h * cs), ox = Math.round(CX - cc * cs), oy = Math.round(TOP + c.dy * cs);
     g.clearRect(0, 0, 1280, 460); g.imageSmoothingEnabled = false; g.drawImage(sv, ox, oy, w, h);
     let img; try { img = g.getImageData(ox, oy, w, h); } catch (e) { sv.style.opacity = '0'; await wait(800); return; }
     g.clearRect(0, 0, 1280, 460); sv.pause(); sv.style.opacity = '0';
@@ -430,9 +431,9 @@
     return 'ok';
   }
   function startSweat() {
-    stopSweat(); const fx = $('sbSansFx'), c = CL.p2_idle;
-    R.sweat = [[-34, 96], [-6, 82], [30, 98]].map(([dx, dy], i) => {
-      const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:6px;height:11px;background:#000;border-radius:3px 3px 3px 3px;left:' + (CX + dx * 1.1) + 'px;top:' + (TOP + c.dy * S + dy * S * .7) + 'px;box-shadow:0 0 0 2px #000;transform:rotate(18deg)';
+    stopSweat(); const fx = $('sbSansFx'), c = CL.p2_idle, cs = c.s;
+    R.sweat = [[-26, 40], [0, 33], [27, 43]].map(([dx, dy], i) => {         // đơn vị clip, tính từ tâm Sans, trên đỉnh sọ
+      const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:7px;height:12px;background:#000;border-radius:3px;left:' + (CX + dx * cs) + 'px;top:' + (TOP + (c.dy + dy) * cs) + 'px;box-shadow:0 0 0 2px #000;transform:rotate(18deg)';
       fx.appendChild(d); d.animate([{ transform: 'rotate(18deg) translateY(0)', opacity: 0 }, { opacity: 1, offset: .2 }, { transform: 'rotate(18deg) translateY(30px)', opacity: 1, offset: .8 }, { opacity: 0, transform: 'rotate(18deg) translateY(36px)' }], { duration: 1800 + i * 300, iterations: Infinity, delay: i * 420 }); return d;
     });
   }
