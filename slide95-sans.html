@@ -319,7 +319,7 @@
 
 <script src="quiz-data.js?v=20261217c"></script>
 <script src="flowey-boss.js?v=8"></script>
-<script src="sans-boss.js?v=19"></script>
+<script src="sans-boss.js?v=20"></script>
 <script>
 (function () {
   'use strict';
@@ -1038,7 +1038,7 @@
     if (!ctx || !buf || gv() === 0) return null;
     try { const s = ctx.createBufferSource(); s.buffer = buf; if (rate) s.playbackRate.value = rate; const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol; s.connect(g); g.connect(sfxG); s.start(); return s; } catch (e) { return null; }
   }
-  const MFILE = { omega: 'assets/music-omega.mp3', evil: 'assets/music-flowey-evil.mp3', sb1: 'assets/music-sb-p1.mp3', sbs: 'assets/music-sb-slash.mp3', sbs3: 'assets/music-sb-s3.mp3', sb2: 'assets/music-sb-p2.mp3', sb3: 'assets/music-sb-p3.mp3', sb4: 'assets/music-sb-p4.mp3' };
+  const MFILE = { omega: 'assets/music-omega.mp3', evil: 'assets/music-flowey-evil.mp3', sb1: 'assets/music-sb-p1.mp3?v=20261225a', sbs: 'assets/music-sb-slash.mp3?v=20261225a', sbs3: 'assets/music-sb-s3.mp3?v=20261225a', sb2: 'assets/music-sb-p2.mp3?v=20261225a', sb3: 'assets/music-sb-p3.mp3?v=20261225a', sb4: 'assets/music-sb-p4.mp3?v=20261225a' };
   function musicPlay(key, vol, loop) {
     musicStop(0); const el = new Audio(MFILE[key]); el.loop = !!loop; bossVol = vol; el.volume = Math.max(0, Math.min(1, gm() * vol)); bossEl = el; el.play().catch(() => {}); return el;
   }

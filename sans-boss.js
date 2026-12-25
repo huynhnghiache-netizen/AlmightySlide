@@ -8,7 +8,8 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const A = (n) => 'assets/' + n;
+  const ASSET_V = '20261225a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
   const CX = 640, TOP = 10;                                 // tâm ngang Sans trong clip luôn ở x=150
