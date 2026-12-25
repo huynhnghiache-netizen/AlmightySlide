@@ -23,7 +23,9 @@
     p1_sit: { f: 'sb-p1_sit.mp4', w: 270, h: 285, dy: 8 },
     p2_idle: { f: 'sb-p2_idle.mp4', w: 300, h: 268, dy: 2, s: 1.4, cx: 150 },
     p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
-    p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 285, dy: 0 },
+    p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
+    p2_slump: { f: 'sb-p2_slump.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
+    p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
     p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
@@ -426,12 +428,14 @@
     const bv = await setClip('p2_block', { loop: false });         // Sans giơ xương lên đỡ nhát chém (part_03)
     await wait(260); SFX('hit', .8); word('BLOCKED', CX, 330); flash(.4, 260); shake(300, 7);
     await ended(bv); R.api.chk(R.t); await setClip('p2_idle', { loop: true });
-    await wait(300); startSweat(); await bubble('...tch. not bad.');
+    await setClip('p2_sweat', { loop: true });                     // đã mệt, vệt mồ hôi trên sọ là của sprite gốc
+    await wait(300); await bubble('...tch. not bad.');
     if (await askUntilRight() === 'lose') return 'lose';
-    // chém bị lỗi, Sans ngồi gục xuống
-    await slashOnSans({ glitch: true, ms: 420 }); SFX('erro'); glitchScreen(900); await wait(500); stopSweat();
+    // trả lời đúng câu 2: không chém, Sans kiệt sức gục xuống thở
     R.music = R.api.musicPlay('sbs3', .55, false);                  // nhạc chuẩn bị sang phase 3
-    await setClip('p2_sit', { loop: true }); hurtSans(50); await wait(500);
+    const sv = await setClip('p2_slump', { loop: false });
+    await ended(sv); R.api.chk(R.t); hurtSans(50);
+    await setClip('p2_sit', { loop: true }); await wait(500);
     for (const ln of ['who am i kidding...', 'even if i tried harder, i still can\'t beat you.', 'you won\'t stop until you finish your "good ending", will you?', 'i\'ve given up hope... i have failed to stop you.', 'sorry everyone. guess i\'m still that lazy skeleton after all.']) await bubble(ln);
     $('sbSans').style.opacity = '0'; await wait(1400);
     return 'ok';
