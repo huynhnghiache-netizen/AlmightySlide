@@ -32,7 +32,7 @@
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
   };
-  const SOUND = { talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
+  const SOUND = { sit1: 'sfx-sit1.mp3', sit2: 'sfx-sit2.mp3', talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
   const PH = [
     { ac: '#cfd8ff', bg: 'radial-gradient(ellipse at 50% 36%, #1f2638 0%, #0b0e18 55%, #000 100%)' },
     { ac: '#ffb347', bg: 'radial-gradient(ellipse at 50% 40%, #461a09 0%, #190905 55%, #000 100%)' },
@@ -413,6 +413,7 @@
     await slashOnSans({ ms: 420 }); SFX('hit', .9); flash(.5, 240); shake(420, 9);
     R.music = R.api.musicPlay('sbs', .55, false);
     const hv = await setClip('p1_hit', { loop: false });
+    setTimeout(() => { if (R) SFX('sit1', 1, .9); }, 400);                  // tiếng Sans ngồi sụp xuống
     await ended(hv); R.api.chk(R.t); setSansHp(75);
     await setClip('p1_sit', { loop: true });
     for (const ln of ['...huh.', 'look at that.', 'i can tell by the look in your eyes that this isn\'t your first time.', '...heh. guess it\'s about time i got serious, kiddo.']) await bubble(ln);
@@ -434,6 +435,7 @@
     // trả lời đúng câu 2: không chém, Sans kiệt sức gục xuống thở
     R.music = R.api.musicPlay('sbs3', .55, false);                  // nhạc chuẩn bị sang phase 3
     const sv = await setClip('p2_slump', { loop: false });
+    setTimeout(() => { if (R) SFX('sit2', 1, .9); }, 1100);                 // tiếng Sans ngồi sụp xuống
     await ended(sv); R.api.chk(R.t); hurtSans(50);
     await setClip('p2_sit', { loop: true }); await wait(500);
     for (const ln of ['who am i kidding...', 'even if i tried harder, i still can\'t beat you.', 'you won\'t stop until you finish your "good ending", will you?', 'i\'ve given up hope... i have failed to stop you.', 'sorry everyone. guess i\'m still that lazy skeleton after all.']) await bubble(ln);
