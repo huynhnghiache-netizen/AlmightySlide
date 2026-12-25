@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261225a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261225b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -28,7 +28,7 @@
     p2_slump: { f: 'sb-p2_slump.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 300, h: 302, dy: 6 },
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 36, s: 1.25, cx: 118 },
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
