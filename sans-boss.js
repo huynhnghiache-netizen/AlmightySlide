@@ -27,7 +27,7 @@
     p2_slump: { f: 'sb-p2_slump.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p3_intro: { f: 'sb-p3_intro.mp4', w: 250, h: 285, dy: 0 },
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 2, s: 1.4, cx: 115 },
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 300, h: 302, dy: 6 },
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
@@ -233,13 +233,14 @@
       if (text[i] !== ' ') R.api.blip(text[i], !!o.g);
       await R.api.sleep(o.g ? 55 : 34); R.api.chk(R.t);
     }
-    await wait(o.hold || (500 + text.length * 22));
+    if (o.till) { while (!o.till()) { await R.api.sleep(30); R.api.chk(R.t); } } else await wait(o.hold || (500 + text.length * 22));
     if (!o.keep) b.style.display = 'none';
   }
-  async function caption(text, hold, y) {
+  async function caption(text, hold, y, sp, till) {
     const c = $('sbCap'); c.style.top = (y != null ? y : 560) + 'px'; c.style.display = 'block'; c.textContent = '';
-    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (text[i] !== ' ') R.api.blip(text[i], false); await R.api.sleep(30); R.api.chk(R.t); }
-    await wait(hold || (700 + text.length * 22)); c.style.display = 'none';
+    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (text[i] !== ' ') R.api.blip(text[i], false); await R.api.sleep(sp || 30); R.api.chk(R.t); }
+    if (till) { while (!till()) { await R.api.sleep(30); R.api.chk(R.t); } } else await wait(hold || (700 + text.length * 22));
+    c.style.display = 'none';
   }
   async function talk(who, text) { R.api.talker(who); await R.api.say(text, R.t); R.api.hideDlg(); R.api.chk(R.t); }
 
@@ -466,10 +467,17 @@
     g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
     $('sbSans').style.opacity = '1';
     const iv = await setClip('p3_intro', { loop: false }); R.api.chk(R.t); setSansHp(50);
-    const lines = ['I\'ve been waiting for so long to meet you...', '...Anomaly.', 'Just for this one chance to finally face you.', 'It\'s time for your "game" to come to a close...'];
-    for (const ln of lines) await bubble(ln, { g: 1, hold: 600 });
-    await caption('Can you imagine it? A world in which everything is at peace.', 1100);
-    await ended(iv); R.api.chk(R.t);
+    // mọi lời thoại bám theo thời gian của clip (khớp video gốc part_00-1: clip bắt đầu ở giây 29.5)
+    const T = async (sec) => { while (iv.currentTime < sec && !iv.ended) { await R.api.sleep(25); R.api.chk(R.t); } };
+    const till = (sec) => () => iv.currentTime >= sec || iv.ended;
+    await T(.4); await bubble('I\'ve been waiting for so long to meet you...', { g: 1, till: till(3.2) });
+    await T(4.4); await bubble('...Anomaly.', { g: 1, till: till(5.3) });
+    await T(5.4); await bubble('Just for this one chance to finally face you.', { g: 1, till: till(9.3) });
+    await T(9.4); await bubble('It\'s time for your "game" to come to a close...', { g: 1, till: till(12.8) });
+    await T(13.1); await caption('Can you imagine it?', 0, 492, 90, till(15.7));
+    await T(16.0); await caption('A world in which everything is at peace.', 0, 492, 75, till(20.3));
+    await T(20.5); await caption('A world, in which no one has died.', 0, 492, 100, till(24.9));
+    await ended(iv); R.api.chk(R.t); glitchScreen(450);
     await setClip('p3_idle', { loop: true }); await wait(400);
     showHud(true);
     if (await askUntilRight() === 'lose') return 'lose';
