@@ -413,7 +413,7 @@
     await slashOnSans({ ms: 420 }); SFX('hit', .9); flash(.5, 240); shake(420, 9);
     R.music = R.api.musicPlay('sbs', .55, false);
     const hv = await setClip('p1_hit', { loop: false });
-    setTimeout(() => { if (R) SFX('sit1', 1, .9); }, 400);                  // tiếng Sans ngồi sụp xuống
+    setTimeout(() => { if (R) SFX('sit1', 1, .9); }, 50);                  // tiếng Sans ngồi sụp xuống
     await ended(hv); R.api.chk(R.t); setSansHp(75);
     await setClip('p1_sit', { loop: true });
     for (const ln of ['...huh.', 'look at that.', 'i can tell by the look in your eyes that this isn\'t your first time.', '...heh. guess it\'s about time i got serious, kiddo.']) await bubble(ln);
