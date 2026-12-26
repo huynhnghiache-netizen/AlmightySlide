@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261225b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261226a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -33,7 +33,7 @@
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
   };
-  const SOUND = { sit1: 'sfx-sit1.mp3', sit2: 'sfx-sit2.mp3', talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
+  const SOUND = { sit1: 'sfx-sit1.mp3', sit2: 'sfx-sit2.mp3', talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', rhit: 'sfx-realhit.mp3', blk: 'sfx-block.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
   const PH = [
     { ac: '#cfd8ff', bg: 'radial-gradient(ellipse at 50% 36%, #1f2638 0%, #0b0e18 55%, #000 100%)' },
     { ac: '#ffb347', bg: 'radial-gradient(ellipse at 50% 40%, #461a09 0%, #190905 55%, #000 100%)' },
@@ -312,7 +312,7 @@
     const cxp = opt.x != null ? opt.x : CX, cyp = opt.y != null ? opt.y : 190;
     v.style.left = (cxp - 240) + 'px'; v.style.top = (cyp - 238) + 'px'; v.style.transform = 'rotate(' + (opt.rot || 0) + 'deg)'; v.style.filter = opt.glitch ? 'hue-rotate(140deg) saturate(2)' : '';
     v.style.display = 'block'; try { v.currentTime = 0; await v.play(); } catch (e) {}
-    SFX('slash'); await wait(opt.ms || 520);
+    if (!opt.mute) SFX('slash'); await wait(opt.ms || 520);
     if (opt.keep !== true) { v.style.display = 'none'; try { v.pause(); } catch (e) {} }
   }
   async function dodge() {                                  // Sans né: bóng mờ trượt ngang, chữ MISS
@@ -412,7 +412,7 @@
     await wait(600);
     if (await askUntilRight() === 'lose') return 'lose';
     // chém trúng: nhát chém rồi Sans gục xuống, lúc đó mới vào nhạc chuẩn bị sang phase 2
-    await slashOnSans({ ms: 420 }); SFX('hit', .9); flash(.5, 240); shake(420, 9);
+    SFX('rhit', 1, 1); await slashOnSans({ ms: 420, mute: true }); flash(.5, 240); shake(420, 9);   // tiếng chém+trúng cắt từ bản gốc (part_06)
     R.music = R.api.musicPlay('sbs', .55, false);
     const hv = await setClip('p1_hit', { loop: false });
     setTimeout(() => { if (R) SFX('sit1', 1, .9); }, 50);                  // tiếng Sans ngồi sụp xuống
@@ -429,7 +429,7 @@
     if (await askUntilRight() === 'lose') return 'lose';
     // Sans chặn bằng khúc xương
     const bv = await setClip('p2_block', { loop: false });         // Sans giơ xương lên đỡ nhát chém (part_03)
-    await wait(260); SFX('hit', .8); word('BLOCKED', CX, 330); flash(.4, 260); shake(300, 7);
+    await wait(260); SFX('blk', 1, 1.4); word('BLOCKED', CX, 330); flash(.4, 260); shake(300, 7);
     await ended(bv); R.api.chk(R.t); await setClip('p2_idle', { loop: true });
     await setClip('p2_sweat', { loop: true });                     // đã mệt, vệt mồ hôi trên sọ là của sprite gốc
     await wait(300); await bubble('...tch. not bad.');
