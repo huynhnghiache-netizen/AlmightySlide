@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261226b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261227a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -25,8 +25,7 @@
     p2_idle: { f: 'sb-p2_idle.mp4', w: 300, h: 268, dy: 2, s: 1.4, cx: 150 },
     p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
     p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
-    p2_slump: { f: 'sb-p2_slump.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
-    p2_sit: { f: 'sb-p2_sit.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
+    p2_end: { f: 'sb-p2_end.mp4', w: 300, h: 280, dy: 2, s: 1.4, cx: 150 },      // cắt từ video chuyển cảnh: gục xuống, ngồi thở, mờ dần
     p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 36, s: 1.25, cx: 118 },
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
@@ -56,7 +55,7 @@
   #sbWrap { position: absolute; inset: 0; }
   #sbSans { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 2; transition: opacity .9s; mix-blend-mode: screen; }
   #sbSans video { position: absolute; image-rendering: pixelated; transition: opacity .12s; }
-  #sbScene { position: absolute; left: 93px; top: 0; width: 1094px; height: 708px; z-index: 4; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; pointer-events: none; transition: opacity .25s; }
+  #sbScene { position: absolute; left: 93px; top: 0; width: 1094px; height: 708px; z-index: 7; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; pointer-events: none; transition: opacity .25s; }
   #sbSansFx { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 3; pointer-events: none; }
   #sbDust { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
   #sbBox { position: absolute; left: ${HX - 135}px; top: ${HY - 58}px; width: 270px; height: 116px; border: 5px solid #fff; background: #000; z-index: 3; box-shadow: 0 0 22px rgba(255,255,255,.18); transition: border-color .4s, box-shadow .4s; }
@@ -98,6 +97,11 @@
   .sbItem.used { border-color: #555; color: #777; box-shadow: none; cursor: default; filter: grayscale(1); opacity: .55; }
   .sbItem.used b { color: #777; }
   #sbLeg { position: absolute; left: 14px; top: 112px; width: 250px; font: 9px/1.9 'Press Start 2P', monospace; color: rgba(255,255,255,.45); opacity: 0; transition: opacity .6s; z-index: 6; }
+  #sbMys { position: absolute; left: 70px; right: 70px; bottom: 26px; height: 132px; background: #000; border: 6px solid #fff; z-index: 8; display: none; padding: 20px 26px 20px 132px; box-sizing: border-box; pointer-events: none; }
+  #sbMys .av { position: absolute; left: 22px; top: 50%; width: 88px; height: 100px; margin-top: -50px; border: 5px solid #fff; background: #0a0a0a; color: #fff; font: 52px 'Press Start 2P', monospace; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  #sbMys .who { position: absolute; top: -17px; left: 132px; background: #000; padding: 0 10px; font: 12px 'Press Start 2P', monospace; color: #fff; }
+  #sbMys .tx { font: 17px/1.7 'Press Start 2P', monospace; color: #fff; }
+  .sbChopped { visibility: hidden !important; pointer-events: none !important; }
   /* khung câu hỏi */
   #sbPanel { position: absolute; left: 150px; right: 150px; top: 500px; bottom: 6px; padding: 6px 22px; background: linear-gradient(180deg, #14141c 0%, #08080c 100%); border: 7px solid var(--ac); box-shadow: 0 0 0 4px #000, inset 0 0 40px rgba(0,0,0,.8), 0 0 26px color-mix(in srgb, var(--ac) 40%, transparent); display: none; pointer-events: auto; z-index: 6; }
   #sbPanel.in { animation: sbPin .3s steps(4); } @keyframes sbPin { from { transform: translateY(60px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -145,6 +149,7 @@
       '<button class="sbItem" id="sbShield" type="button">' + SHIELD_SVG + '<span><b>[1] SHIELD</b>+3 HP</span></button>' +
       '<button class="sbItem" id="sbHint" type="button">' + HINT_SVG + '<span><b>[2] HINT</b>-HALF WRONG</span></button></div>' +
       '<div id="sbPanel"><div id="sbQ"></div><div id="sbOpts"></div><div id="sbSay"></div></div>' +
+      '<div id="sbMys"><div class="av">?</div><span class="who">?</span><div class="tx"></div></div>' +
       '<div id="sbFx"></div><div id="sbRed"></div><div id="sbFlash"></div><div id="sbEnd"></div>';
     api.stage.appendChild(b);
     const hc = $('sbHeart').querySelector('canvas').getContext('2d'); hc.fillStyle = '#ff1a1a'; HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') hc.fillRect(x * 3, y * 3, 3, 3); }));
@@ -155,7 +160,7 @@
     if (warmP) return warmP;
     const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4']);
     warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
-    try { fetch(A('sfx-p23.mp3')); } catch (e) {}
+    try { fetch(A('sfx-p23.mp3')); fetch(A('music-sb-p3.mp3')); } catch (e) {}
     ['gaster.png', 'blaster.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
     return warmP;
   }
@@ -180,7 +185,7 @@
     nv.src = blobs[c.f] || A(c.f);
     await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; nv.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { nv.load(); } catch (e) {} });
     R.api.chk(R.t);
-    try { nv.currentTime = 0; await nv.play(); } catch (e) {}
+    if (o.hold) { try { nv.currentTime = 0; } catch (e) {} nv.pause(); } else { try { nv.currentTime = 0; await nv.play(); } catch (e) {} }
     nv.style.opacity = '1'; ov.style.opacity = '0'; setTimeout(() => { if (R && R.vcur !== cur) { try { ov.pause(); } catch (e) {} } }, 200);
     R.vcur = nxtId; R.clip = name;
     return nv;
@@ -226,6 +231,8 @@
   function showHud(on) { ['sbHp', 'sbPl', 'sbIt', 'sbLeg'].forEach((id) => { $(id).style.opacity = on ? '1' : '0'; }); }
 
   // ---------- lời thoại ----------
+  let lastBlipT = 0;                                        // chống "spam" giọng: tối đa ~18 tiếng/giây dù chữ gõ nhanh
+  function typeBlip(ch, g) { const now = performance.now(); if (now - lastBlipT < 56) return; lastBlipT = now; R.api.blip(ch, !!g); }
   async function bubble(text, o) {
     o = o || {};
     const b = $('sbBub'); b.className = (o.side || 'r') + (o.g ? ' g' : '');
@@ -233,7 +240,7 @@
     b.style.width = o.g ? '420px' : ''; b.style.display = 'block'; b.textContent = '';
     for (let i = 0; i < text.length; i++) {
       b.textContent = text.slice(0, i + 1);
-      if (text[i] !== ' ') R.api.blip(text[i], !!o.g);
+      if (text[i] !== ' ') typeBlip(text[i], !!o.g);
       await R.api.sleep(o.g ? 55 : 34); R.api.chk(R.t);
     }
     if (o.till) { while (!o.till()) { await R.api.sleep(30); R.api.chk(R.t); } } else await wait(o.hold || (500 + text.length * 22));
@@ -241,7 +248,7 @@
   }
   async function caption(text, hold, y, sp, till) {
     const c = $('sbCap'); c.style.top = (y != null ? y : 560) + 'px'; c.style.display = 'block'; c.textContent = '';
-    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (text[i] !== ' ') R.api.blip(text[i], false); await R.api.sleep(sp || 30); R.api.chk(R.t); }
+    for (let i = 0; i < text.length; i++) { c.textContent = text.slice(0, i + 1); if (text[i] !== ' ') typeBlip(text[i], false); await R.api.sleep(sp || 30); R.api.chk(R.t); }
     if (till) { while (!till()) { await R.api.sleep(30); R.api.chk(R.t); } } else await wait(hold || (700 + text.length * 22));
     c.style.display = 'none';
   }
@@ -312,7 +319,7 @@
     opt = opt || {};
     const v = $('sbSlash'); v.src = blobs['sb-slash.webm'] || A('sb-slash.webm');
     const cxp = opt.x != null ? opt.x : CX, cyp = opt.y != null ? opt.y : 190;
-    v.style.left = (cxp - 240) + 'px'; v.style.top = (cyp - 238) + 'px'; v.style.transform = 'rotate(' + (opt.rot || 0) + 'deg)'; v.style.filter = opt.glitch ? 'hue-rotate(140deg) saturate(2)' : '';
+    v.style.left = (cxp - 240) + 'px'; v.style.top = (cyp - 238) + 'px'; v.style.transform = 'rotate(' + (opt.rot || 0) + 'deg) scale(' + (opt.scale || 1) + ')'; v.style.filter = opt.glitch ? 'hue-rotate(140deg) saturate(2)' : '';
     v.style.display = 'block'; try { v.currentTime = 0; await v.play(); } catch (e) {}
     if (!opt.mute) SFX('slash'); await wait(opt.ms || 520);
     if (opt.keep !== true) { v.style.display = 'none'; try { v.pause(); } catch (e) {} }
@@ -359,9 +366,9 @@
       btns.forEach((b) => b.addEventListener('click', () => done(b)));
     });
   }
-  function useShield() { if (!R || R.shieldUsed || R.busy || !R.ready) return; R.shieldUsed = true; R.hp += 3; drawHp(); updItems(); SFX('hit', 1.4, .5); const p = stagePos($('sbPl')); floatText('+3 HP', p.x + 150, p.y + 50, '#5dff7a', 18); }
+  function useShield() { if (!R || R.shieldUsed || R.busy || !R.ready || $('sbShield').classList.contains('sbChopped')) return; R.shieldUsed = true; R.hp += 3; drawHp(); updItems(); SFX('hit', 1.4, .5); const p = stagePos($('sbPl')); floatText('+3 HP', p.x + 150, p.y + 50, '#5dff7a', 18); }
   function useHint() {
-    if (!R || R.hintUsed || R.busy || !R.ready) return; R.hintUsed = true; updItems(); SFX('hit', 1.8, .5);
+    if (!R || R.hintUsed || R.busy || !R.ready || $('sbHint').classList.contains('sbChopped')) return; R.hintUsed = true; updItems(); SFX('hit', 1.8, .5);
     const bad = [...document.querySelectorAll('#sbOpts .sbOpt')].filter((b) => !b._ok), k = Math.floor(bad.length / 2);
     R.api.shuffle(bad).slice(0, k).forEach((b) => { b.classList.add('gone'); });
     const p = stagePos($('sbIt')); floatText('-' + k + ' WRONG', p.x + 110, p.y + 110, '#ffd23c', 16);
@@ -444,6 +451,7 @@
   // ===== cảnh chuyển phase 2 → 3: dựng theo video gốc, âm thanh/nhạc lấy luôn từ video =====
   // Mốc "V" là giây trong video gốc; track âm thanh (sfx-p23.mp3) bắt đầu ở V = 0.34 (lúc Sans bắt đầu gục) và là đồng hồ chính.
   const V0 = 0.34, SCENE_AT = 51.4;                         // sb-p23_scene.mp4 bắt đầu ở V = 51.4 (Gaster hiện lên)
+  const MUS3_AT = 79.5, MUS3_OFF = 19.31;                   // nhạc phase 3 vào ở V = 79.5 = giây 19.31 của music-sb-p3.mp3
   const CAPS23 = [                                          // [chữ, bắt đầu gõ, thời gian gõ, biến mất]
     ['who am i kidding?', 8.4, 1.0, 11.05],
     ['even if i tried harder, i still can\'t beat you.', 11.2, 4.05, 16.1],
@@ -454,68 +462,125 @@
     ['i have failed to stop you, kid.', 34.45, 2.0, 38.1],
     ['sorry everyone, guess i am still that lazy skeleton after all.', 38.25, 3.5, 44.2]
   ];
-  function musicAt(key, vol, off) {                         // phát nhạc từ giây `off` của file
-    const el = R.api.musicPlay(key, vol, false), seek = () => { try { el.currentTime = off; } catch (e) {} };
-    if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
-    return el;
+  // khung giao diện bị chặt: ở video gốc Sans chặt các nút FIGHT/ACT/ITEM/MERCY, ở đây chặt SHIELD, HINT, nút X và nút bỏ qua
+  function chopFrame(el) {
+    if (!el || el.classList.contains('sbChopped')) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) { el.classList.add('sbChopped'); return; }
+    const ow = el.offsetWidth || r.width, oh = el.offsetHeight || r.height, k = r.width / ow;
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:2147483000;pointer-events:none;';
+    const halves = [-1, 1].map((side) => {
+      const box = document.createElement('div'), c = el.cloneNode(true);
+      c.classList.remove('sbChopped'); c.removeAttribute('disabled');
+      c.style.cssText = 'position:absolute;left:0;top:0;right:auto;bottom:auto;margin:0;width:' + ow + 'px;height:' + oh + 'px;box-sizing:border-box;transform:scale(' + k + ');transform-origin:0 0;opacity:1;visibility:visible;';
+      box.style.cssText = 'position:absolute;left:0;top:0;width:' + r.width + 'px;height:' + r.height + 'px;clip-path:inset(0 ' + (side < 0 ? '50%' : '0') + ' 0 ' + (side < 0 ? '0' : '50%') + ');';
+      box.appendChild(c); ov.appendChild(box); return { box, side };
+    });
+    const line = document.createElement('div');
+    line.style.cssText = 'position:absolute;left:' + (r.width / 2 - 2) + 'px;top:-22px;width:4px;height:' + (r.height + 44) + 'px;background:#fff;box-shadow:0 0 10px 3px #fff,0 0 26px 8px rgba(120,200,255,.85),-4px 0 0 #f0f,4px 0 0 #0ff;transform-origin:50% 0;opacity:0;';
+    ov.appendChild(line); document.body.appendChild(ov);
+    line.animate([{ transform: 'scaleY(0)', opacity: 1 }, { transform: 'scaleY(1)', opacity: 1, offset: .55 }, { transform: 'scaleY(1)', opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'both' });
+    halves.forEach(({ box, side }) => {
+      box.animate([{ filter: 'drop-shadow(-3px 0 0 #f0f) drop-shadow(3px 0 0 #0ff)', transform: 'translate(0,0) rotate(0deg)', opacity: 1, offset: 0 },
+        { filter: 'none', transform: 'translate(' + (side * 3) + 'px,0) rotate(0deg)', opacity: 1, offset: .3 },
+        { filter: 'none', transform: 'translate(' + (side * 22) + 'px,' + (r.height * 1.6 + 30) + 'px) rotate(' + (side * 11) + 'deg)', opacity: 0, offset: 1 }], { duration: 900, delay: 90, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'both' });
+    });
+    el.classList.add('sbChopped');
+    SFX('slash', 1.5, .4);
+    setTimeout(() => { try { ov.remove(); } catch (e) {} }, 1300);
   }
   async function transition23() {
-    const sc = $('sbScene'), cap = $('sbCap');
-    sc.src = blobs['sb-p23_scene.mp4'] || A('sb-p23_scene.mp4'); sc.currentTime = 0;
+    const sc = $('sbScene'), cap = $('sbCap'), mys = $('sbMys'), sbs = $('sbSans'), box = $('sbBox'), ht = $('sbHeart'), fl = $('sbFlash');
+    R.chopEls = [];
+    // chuẩn bị trước, rồi mới phát âm thanh để hình và tiếng luôn dính nhau
+    let sv = await setClip('p2_end', { loop: false, hold: true });
+    sc.src = blobs['sb-p23_scene.mp4'] || A('sb-p23_scene.mp4'); try { sc.load(); sc.currentTime = 0; } catch (e) {}
+    const a3 = R.api.musicPrep('sb3');                      // nhạc phase 3: nạp sẵn, giữ yên đến lúc vào
     R.api.musicStop(.25);
-    const au = R.api.musicPlay('sb23', .65, false); R.music = au;
+    const au = R.api.musicPlay('sb23', .9, false); R.music = au;
     let useClock = false, tClock = 0;
     await new Promise((res) => { au.addEventListener('playing', res, { once: true }); setTimeout(res, 1800); });
     if (au.paused || au.currentTime < 0.01) { useClock = true; tClock = performance.now(); try { au.play(); } catch (e) {} }
-    const V = () => (useClock ? (performance.now() - tClock) / 1000 : au.currentTime) + V0;
-    let nextSync = 0;
-    const syncScene = () => {                                // giữ video cảnh chuyển khớp đồng hồ âm thanh
-      const now = performance.now(); if (now < nextSync || sc.paused) return; nextSync = now + 400;
-      const want = V() - SCENE_AT; if (Math.abs(sc.currentTime - want) > 0.12) { try { sc.currentTime = Math.max(0, want); } catch (e) {} }
+    let lastA = -1, lastW = 0;
+    const V = () => {                                       // đồng hồ chính: currentTime của âm thanh, làm mượt giữa hai lần cập nhật
+      if (useClock) return (performance.now() - tClock) / 1000 + V0;
+      const a = au.currentTime, now = performance.now(); if (a !== lastA) { lastA = a; lastW = now; }
+      return a + Math.min(.05, (now - lastW) / 1000) + V0;
     };
-    const atV = async (t) => { while (V() < t) { syncScene(); await R.api.sleep(16); R.api.chk(R.t); } syncScene(); };
+    const follow = (el, want) => {                          // kéo video về đúng đồng hồ âm thanh: lệch nhỏ chỉnh tốc độ, lệch lớn thì tua
+      if (!el || el.paused || el.ended) return; const d = want - el.currentTime;
+      if (Math.abs(d) > .3) { try { el.currentTime = Math.max(0, want); } catch (e) {} el.playbackRate = 1; }
+      else el.playbackRate = Math.abs(d) < .02 ? 1 : Math.max(.9, Math.min(1.1, 1 + d * .8));
+    };
+    let nextSync = 0;
+    const syncAll = () => { const now = performance.now(); if (now < nextSync) return; nextSync = now + 100; const v = V(); follow(sv, v - V0 + .02); follow(sc, v - SCENE_AT); };
+    const atV = async (t) => { while (V() < t) { syncAll(); await R.api.sleep(16); R.api.chk(R.t); } syncAll(); };
     const capV = async (text, ts, dur, te) => {              // chữ ở đầu màn hình, gõ từng chữ
       await atV(ts - .05);
       const w = []; let acc = 0; for (let i = 0; i < text.length; i++) { acc += 1; w.push(acc); if (/[,.?]/.test(text[i]) && text[i + 1] === ' ') acc += 4; }
-      cap.style.cssText = 'top:14px;font-size:17px;letter-spacing:3px;line-height:1.75;display:block;left:110px;right:110px'; cap.textContent = '';
+      cap.style.cssText = 'top:14px;font-size:17px;letter-spacing:3px;line-height:1.75;display:block;left:290px;right:290px'; cap.textContent = '';
       let n = 0;
       while (V() < te) {
         const el = V() - ts; let k = 0; while (k < text.length && w[k] / acc * dur <= el) k++;
         if (k !== n) { n = k; cap.textContent = text.slice(0, k); }
-        syncScene(); await R.api.sleep(16); R.api.chk(R.t);
+        syncAll(); await R.api.sleep(16); R.api.chk(R.t);
       }
       cap.style.display = 'none'; cap.style.cssText = '';
     };
-    // 1) Sans gục xuống (tiếng ngồi nằm sẵn trong track âm thanh)
-    const sv = await setClip('p2_slump', { loop: false });
+    // 1) Sans gục xuống, ngồi thở (cắt thẳng từ video: tiếng ngồi và tiếng thở nằm sẵn trong track âm thanh)
+    sbs.style.zIndex = '4';                                  // Sans ngồi lên mép khung, nên đứng trước khung
+    try { sv.currentTime = Math.max(0, V() - V0); await sv.play(); } catch (e) {}
+    const slide = (el, y) => { el.style.transition = 'transform .5s ease-out'; el.style.transform = y ? 'translateY(' + y + 'px)' : ''; };
+    slide(box, 24); slide(ht, 24);                           // khung hạ xuống vừa dưới chân Sans như trong video
     await atV(2.44); hurtSans(50);
-    await setClip('p2_sit', { loop: true });
-    // 2) lời Sans, hiện ở đầu màn hình (ẩn thanh máu Sans cho khỏi đè chữ)
-    await atV(7.0); $('sbHp').style.opacity = '0';
+    // 2) lời Sans, hiện ở đầu màn hình (ẩn thanh máu Sans, máu người chơi và chú thích cho khỏi đè chữ)
+    await atV(7.0); ['sbHp', 'sbPl', 'sbLeg'].forEach((id) => { $(id).style.opacity = '0'; });
     for (const c of CAPS23) await capV(c[0], c[1], c[2], c[3]);
-    // 3) Sans mờ dần, nền tối hẳn
-    await atV(47.45); $('sbSans').style.transition = 'opacity .95s'; $('sbSans').style.opacity = '0';
+    // 3) Sans mờ dần (nằm trong clip), nền tối hẳn
+    await atV(47.45); sbs.style.transition = 'opacity .95s'; sbs.style.opacity = '0';
     ['sbBgA', 'sbBgB'].forEach((id) => { $(id).style.transition = 'opacity 1.4s'; $(id).style.opacity = '0'; }); $('sbBgFx').innerHTML = '';
+    await atV(48.8); sbs.style.transition = 'none'; sbs.style.zIndex = '';
+    slide(box, 72); slide(ht, 72);                           // khung hạ thêm xuống dưới chân Sans của cảnh (như trong video)
+    await setClip('p3_idle', { loop: true });                // làm nóng sẵn clip phase 3 (đang ẩn), lúc vào chỉ việc hiện ra
     // 4) Gaster hiện ở góc phải, cười một tiếng, rồi chớp trắng và Sans đứng dậy (cả đoạn này nằm trong video)
     await atV(SCENE_AT - .05);
     try { sc.currentTime = Math.max(0, V() - SCENE_AT); await sc.play(); } catch (e) {}
     sc.style.opacity = '1';
-    const hide = (id) => { $(id).style.transition = 'opacity .25s'; $(id).style.opacity = '0'; };
-    hide('sbBox'); $('sbHeart').style.transition = 'opacity .25s'; $('sbHeart').style.opacity = '0'; showHud(false);
+    await atV(53.65); box.style.transition = 'opacity .12s'; ht.style.transition = 'opacity .12s'; box.style.opacity = '0'; ht.style.opacity = '0';   // màn hình đen
+    await atV(54.3); box.style.transition = 'none'; ht.style.transition = 'none'; box.style.opacity = ''; ht.style.opacity = '';
+    fl.style.transition = 'none'; fl.style.opacity = '.85'; void fl.offsetWidth; fl.style.transition = 'opacity .7s linear'; fl.style.opacity = '0';   // viền chớp trắng phủ kín màn hình
+    // nhân vật bí ẩn "?" hỏi lại câu trong video (thay cho khung chữ cũ)
+    const typeMys = async (text, ts, dur, te) => {
+      const tx = mys.querySelector('.tx'), sl = R.api.sleep; tx.textContent = ''; mys.style.display = 'block'; let n = 0;
+      while (V() < te) { const k = Math.min(text.length, Math.floor(Math.max(0, V() - ts) / dur * text.length)); if (k !== n) { n = k; tx.textContent = text.slice(0, k); } await sl(16); if (!R) return; }
+      mys.style.display = 'none';
+    };
+    typeMys('What just happened?', 54.33, .7, 56.5).catch(() => {});
+    await atV(57.4); slashOnSans({ x: 644, y: 283, scale: .75, ms: 560, mute: true }).catch(() => {});   // tự động chém, không cần bấm; tiếng chém nằm trong video
+    await atV(90.05); chopFrame($('sbShield')); R.chopEls.push($('sbShield'));
     await atV(91.3); setBg(2); setPhaseUi(2);                 // phase 3: nền tím đỏ hiện dần
+    await atV(91.45); chopFrame($('sbHint')); R.chopEls.push($('sbHint')); const lg = $('sbLeg'); if (lg && R.legOrig === undefined) { R.legOrig = lg.innerHTML; lg.innerHTML = lg.innerHTML.replace(/1 SHIELD, 2 HINT/i, ''); }
+    await atV(93.95); chopFrame($('bX')); R.chopEls.push($('bX')); window.__sansNoX = true; armExitKey();
+    await atV(95.3); chopFrame($('bNext')); R.chopEls.push($('bNext')); window.__sansNoNext = true;
     // 5) kết thúc bằng chớp trắng, trở lại màn chơi; nhạc phase 3 nối tiếp đúng chỗ
-    await atV(105.95);
-    const fl = $('sbFlash'); fl.style.transition = 'none'; fl.style.opacity = '1';
+    try { a3.currentTime = MUS3_OFF + (106.2 - MUS3_AT); } catch (e) {}
+    await atV(105.62);
+    fl.style.transition = 'opacity .15s linear'; fl.style.opacity = '1';   // chớp trắng phủ kín, trùng lúc video chớp
     await atV(106.15);
-    sc.pause(); sc.style.opacity = '0';
-    $('sbBox').style.opacity = ''; $('sbBox').style.transition = ''; $('sbHeart').style.opacity = ''; $('sbHeart').style.transition = '';
-    $('sbSans').style.transition = 'none'; $('sbSans').style.opacity = '1'; setSansHp(50);
-    R.music = musicAt('sb3', .55, 46.15); loopFrom(R.music, 24);
-    await setClip('p3_idle', { loop: true });
-    $('sbSans').style.transition = '';
+    box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = '';
+    sc.pause(); sc.style.opacity = '0'; sbs.style.transition = 'none'; sbs.style.opacity = '1';
+    R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
+    setSansHp(50);
     fl.style.transition = 'opacity .9s'; fl.style.opacity = '0';
-    showHud(true); setTimeout(() => { fl.style.transition = 'none'; }, 1000);
+    ['sbHp', 'sbPl', 'sbLeg'].forEach((id) => { $(id).style.opacity = '1'; }); $('sbIt').style.opacity = '1';
+    setTimeout(() => { sbs.style.transition = ''; fl.style.transition = 'none'; }, 1000);
     await wait(500);
+  }
+  function armExitKey() {                                   // nút X đã bị chặt: chỉ còn thoát được bằng phím Q
+    if (R.qk) return;
+    R.qk = (e) => { if ((e.key === 'q' || e.key === 'Q') && window.__sansNoX) { window.__sansNoX = false; const b = $('bX'); if (b) b.click(); } };
+    document.addEventListener('keydown', R.qk, true);
   }
   function startSweat() {
     stopSweat(); const fx = $('sbSansFx'), c = CL.p2_idle, cs = c.s;
@@ -594,6 +659,15 @@
 
   function cleanup() {
     try { if (R) { cancelAnimationFrame(R.raf); cancelAnimationFrame(R.graf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
+    try {                                                   // trả lại các khung đã bị chặt và nút X / nút bỏ qua
+      if (R && R.qk) document.removeEventListener('keydown', R.qk, true);
+      window.__sansNoX = false; window.__sansNoNext = false;
+      ['sbShield', 'sbHint', 'bX', 'bNext'].forEach((id) => { const e = $(id); if (e) e.classList.remove('sbChopped'); });
+      const m = $('sbMys'); if (m) m.style.display = 'none';
+      if (R && R.legOrig !== undefined) { const lg = $('sbLeg'); if (lg) lg.innerHTML = R.legOrig; R.legOrig = undefined; }
+      ['sbBox', 'sbHeart'].forEach((id) => { const e = $(id); if (e) { e.style.transition = ''; e.style.transform = ''; } });
+      const sbs = $('sbSans'); if (sbs) { sbs.style.zIndex = ''; sbs.style.transition = ''; }
+    } catch (e) {}
     try {
       const b = $('sboss'); if (b) {
         b.style.display = 'none'; ['sbVa', 'sbVb', 'sbSlash', 'sbScene'].forEach((id) => { try { $(id).pause(); } catch (e) {} }); $('sbScene').style.opacity = '0'; $('sbBox').style.opacity = ''; $('sbHeart').style.opacity = '';
