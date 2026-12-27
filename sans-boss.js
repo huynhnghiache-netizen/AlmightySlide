@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261227b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261227c';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -542,7 +542,7 @@
     await atV(47.45); sbs.style.transition = 'opacity .95s'; sbs.style.opacity = '0';
     ['sbBgA', 'sbBgB'].forEach((id) => { $(id).style.transition = 'opacity 1.4s'; $(id).style.opacity = '0'; }); $('sbBgFx').innerHTML = '';
     await atV(48.8); sbs.style.transition = 'none'; sbs.style.zIndex = '';
-    box.style.transition = 'opacity .4s'; ht.style.transition = 'opacity .4s'; box.style.opacity = '0'; ht.style.opacity = '0';   // cảnh Gaster không có khung
+    slide(box, 72); slide(ht, 72);                           // khung hạ xuống ngay dưới chân Sans đang đứng trong cảnh Gaster
     // Sans phase 3 cắt từ chính video: mở đầu mắt nhấp nháy đen/trắng rồi đứng thở. Nạp sẵn cả hai clip khi còn ẩn
     await setClip('p3_open', { hold: true });
     const P = VID(), Q = P.id === 'sbVa' ? $('sbVb') : $('sbVa');
