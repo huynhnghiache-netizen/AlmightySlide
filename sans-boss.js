@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261227a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261227b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -26,7 +26,8 @@
     p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
     p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_end: { f: 'sb-p2_end.mp4', w: 300, h: 280, dy: 2, s: 1.4, cx: 150 },      // cắt từ video chuyển cảnh: gục xuống, ngồi thở, mờ dần
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 230, h: 260, dy: 36, s: 1.25, cx: 118 },
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // cắt từ video chuyển cảnh: Sans đứng thở (vòng lặp 2.7 s)
+    p3_open: { f: 'sb-p3_open.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // cũng từ video: lúc vào phase 3, mắt nhấp nháy đen/trắng + nhiễu màu
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
@@ -452,15 +453,15 @@
   // Mốc "V" là giây trong video gốc; track âm thanh (sfx-p23.mp3) bắt đầu ở V = 0.34 (lúc Sans bắt đầu gục) và là đồng hồ chính.
   const V0 = 0.34, SCENE_AT = 51.4;                         // sb-p23_scene.mp4 bắt đầu ở V = 51.4 (Gaster hiện lên)
   const MUS3_AT = 79.5, MUS3_OFF = 19.31;                   // nhạc phase 3 vào ở V = 79.5 = giây 19.31 của music-sb-p3.mp3
-  const CAPS23 = [                                          // [chữ, bắt đầu gõ, thời gian gõ, biến mất]
-    ['who am i kidding?', 8.4, 1.0, 11.05],
-    ['even if i tried harder, i still can\'t beat you.', 11.2, 4.05, 16.1],
-    ['cause\' you\'re determined to go forward..', 16.2, 2.5, 20.7],
-    ['and you won\'t stop until you finish your "goal".', 20.8, 4.3, 25.75],
-    ['i have given up hope now.', 27.65, 3.15, 30.85],
-    ['i can\'t go any further...', 31.05, 2.35, 34.25],
-    ['i have failed to stop you, kid.', 34.45, 2.0, 38.1],
-    ['sorry everyone, guess i am still that lazy skeleton after all.', 38.25, 3.5, 44.2]
+  const CAPS23 = [                                          // [chữ, bắt đầu gõ, thời gian gõ, biến mất]; lời Sans trong video kéo dài đúng bằng thời gian gõ chữ
+    ['who am i kidding?', 8.35, 1.05, 11.05],
+    ['even if i tried harder, i still can\'t beat you.', 11.0, 3.4, 16.1],
+    ['cause\' you\'re determined to go forward..', 16.05, 3.0, 20.7],
+    ['and you won\'t stop until you finish your "goal".', 20.65, 3.5, 25.75],
+    ['i have given up hope now.', 27.5, 1.75, 30.85],
+    ['i can\'t go any further...', 30.9, 1.75, 34.25],
+    ['i have failed to stop you, kid.', 34.3, 2.2, 38.1],
+    ['sorry everyone, guess i am still that lazy skeleton after all.', 38.15, 4.4, 44.2]
   ];
   // khung giao diện bị chặt: ở video gốc Sans chặt các nút FIGHT/ACT/ITEM/MERCY, ở đây chặt SHIELD, HINT, nút X và nút bỏ qua
   function chopFrame(el) {
@@ -541,14 +542,24 @@
     await atV(47.45); sbs.style.transition = 'opacity .95s'; sbs.style.opacity = '0';
     ['sbBgA', 'sbBgB'].forEach((id) => { $(id).style.transition = 'opacity 1.4s'; $(id).style.opacity = '0'; }); $('sbBgFx').innerHTML = '';
     await atV(48.8); sbs.style.transition = 'none'; sbs.style.zIndex = '';
-    slide(box, 72); slide(ht, 72);                           // khung hạ thêm xuống dưới chân Sans của cảnh (như trong video)
-    await setClip('p3_idle', { loop: true });                // làm nóng sẵn clip phase 3 (đang ẩn), lúc vào chỉ việc hiện ra
+    box.style.transition = 'opacity .4s'; ht.style.transition = 'opacity .4s'; box.style.opacity = '0'; ht.style.opacity = '0';   // cảnh Gaster không có khung
+    // Sans phase 3 cắt từ chính video: mở đầu mắt nhấp nháy đen/trắng rồi đứng thở. Nạp sẵn cả hai clip khi còn ẩn
+    await setClip('p3_open', { hold: true });
+    const P = VID(), Q = P.id === 'sbVa' ? $('sbVb') : $('sbVa');
+    await R.api.sleep(260);
+    {
+      const c = CL.p3_idle, cs = c.s || S; Q.loop = true; Q.muted = true;
+      Q.style.width = (c.w * cs) + 'px'; Q.style.height = (c.h * cs) + 'px'; Q.style.left = (CX - c.cx * cs) + 'px'; Q.style.top = (TOP + c.dy * cs) + 'px';
+      Q.src = blobs[c.f] || A(c.f);
+      await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; Q.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { Q.load(); } catch (e) {} });
+      try { Q.currentTime = 0; await Q.play(); } catch (e) {}
+      Q.style.opacity = '0'; P.style.opacity = '1';
+    }
     // 4) Gaster hiện ở góc phải, cười một tiếng, rồi chớp trắng và Sans đứng dậy (cả đoạn này nằm trong video)
     await atV(SCENE_AT - .05);
     try { sc.currentTime = Math.max(0, V() - SCENE_AT); await sc.play(); } catch (e) {}
     sc.style.opacity = '1';
-    await atV(53.65); box.style.transition = 'opacity .12s'; ht.style.transition = 'opacity .12s'; box.style.opacity = '0'; ht.style.opacity = '0';   // màn hình đen
-    await atV(54.3); box.style.transition = 'none'; ht.style.transition = 'none'; box.style.opacity = ''; ht.style.opacity = '';
+    await atV(54.3);
     fl.style.transition = 'none'; fl.style.opacity = '.85'; void fl.offsetWidth; fl.style.transition = 'opacity .7s linear'; fl.style.opacity = '0';   // viền chớp trắng phủ kín màn hình
     // nhân vật bí ẩn "?" hỏi lại câu trong video (thay cho khung chữ cũ)
     const typeMys = async (text, ts, dur, te) => {
@@ -568,7 +579,9 @@
     await atV(105.62);
     fl.style.transition = 'opacity .15s linear'; fl.style.opacity = '1';   // chớp trắng phủ kín, trùng lúc video chớp
     await atV(106.15);
-    box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = '';
+    box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
+    P.currentTime = 0; try { P.play(); } catch (e) {}
+    P.addEventListener('ended', () => { if (!R) return; Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle'; try { P.pause(); } catch (e) {} }, { once: true });   // hết nhấp nháy thì chuyển sang đứng thở
     sc.pause(); sc.style.opacity = '0'; sbs.style.transition = 'none'; sbs.style.opacity = '1';
     R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
     setSansHp(50);
