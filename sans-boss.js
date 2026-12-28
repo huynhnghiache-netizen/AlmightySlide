@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261227e';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261228a';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -565,7 +565,7 @@
       Q.style.width = (c.w * cs) + 'px'; Q.style.height = (c.h * cs) + 'px'; Q.style.left = (CX - c.cx * cs) + 'px'; Q.style.top = (TOP + c.dy * cs) + 'px';
       Q.src = blobs[c.f] || A(c.f);
       await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; Q.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { Q.load(); } catch (e) {} });
-      try { Q.currentTime = 0; await Q.play(); } catch (e) {}
+      try { Q.currentTime = 0; await Q.play(); Q.pause(); Q.currentTime = 0; } catch (e) {}   // làm nóng bộ giải mã rồi đứng ở khung đầu, chờ đến lúc clip mở đầu hết
       Q.style.opacity = '0'; P.style.opacity = '1';
     }
     // 4) Gaster hiện ở góc phải, cười một tiếng, rồi chớp trắng và Sans đứng dậy (cả đoạn này nằm trong video)
@@ -597,6 +597,7 @@
     flAll.style.transition = 'none'; flAll.style.opacity = '0';
     box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
     P.currentTime = 0; try { P.play(); } catch (e) {}
+    { const pd = (P.duration && isFinite(P.duration)) ? P.duration : 2.2; setTimeout(() => { try { if (R) Q.play(); } catch (e) {} }, Math.max(0, (pd - .08) * 1000)); }   // clip đứng thở chạy từ đầu, nối ngay khi clip mở đầu hết
     P.addEventListener('ended', () => { if (!R) return; Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle'; try { P.pause(); } catch (e) {} }, { once: true });   // hết nhấp nháy thì chuyển sang đứng thở
     sc.pause(); sc.style.transition = 'none'; sc.style.opacity = '0'; setTimeout(() => { try { sc.style.transition = ''; } catch (e) {} }, 400); sbs.style.transition = 'none'; sbs.style.opacity = '1';
     R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
