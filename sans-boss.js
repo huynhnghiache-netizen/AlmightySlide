@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261227c';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261227e';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -494,6 +494,10 @@
   async function transition23() {
     const sc = $('sbScene'), cap = $('sbCap'), mys = $('sbMys'), sbs = $('sbSans'), box = $('sbBox'), ht = $('sbHeart'), fl = $('sbFlash');
     R.chopEls = [];
+    // chớp trắng phủ cả khung trình duyệt (kể cả hai dải đen hai bên khi màn hình rộng), không chỉ riêng sân khấu
+    const flAll = document.createElement('div');
+    flAll.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:#fff;opacity:0;pointer-events:none;z-index:99998';
+    document.body.appendChild(flAll); R.flAll = flAll;
     // chuẩn bị trước, rồi mới phát âm thanh để hình và tiếng luôn dính nhau
     let sv = await setClip('p2_end', { loop: false, hold: true });
     sc.src = blobs['sb-p23_scene.mp4'] || A('sb-p23_scene.mp4'); try { sc.load(); sc.currentTime = 0; } catch (e) {}
@@ -517,6 +521,15 @@
     let nextSync = 0;
     const syncAll = () => { const now = performance.now(); if (now < nextSync) return; nextSync = now + 100; const v = V(); follow(sv, v - V0 + .02); follow(sc, v - SCENE_AT); };
     const atV = async (t) => { while (V() < t) { syncAll(); await R.api.sleep(16); R.api.chk(R.t); } syncAll(); };
+    const burstUi = async (ms) => {                         // nhiễu cả màn hình: khung + tim tách màu và giật ngang, cùng lúc Sans trong video bị nhiễu
+      const els = [box, ht], t0 = performance.now();
+      while (R && performance.now() - t0 < ms) {
+        const k = (performance.now() - t0) / ms, dx = Math.round((Math.random() * 2 - 1) * 16 * (1 - .6 * k)), sp = 3 + Math.floor(Math.random() * 6);
+        els.forEach((el) => { el.style.translate = dx + 'px 0'; el.style.filter = 'drop-shadow(' + (-sp) + 'px 0 0 rgba(255,0,70,.9)) drop-shadow(' + sp + 'px 0 0 rgba(0,255,255,.9))'; });
+        await R.api.sleep(45 + Math.random() * 35);
+      }
+      els.forEach((el) => { el.style.translate = ''; el.style.filter = ''; });
+    };
     const capV = async (text, ts, dur, te) => {              // chữ ở đầu màn hình, gõ từng chữ
       await atV(ts - .05);
       const w = []; let acc = 0; for (let i = 0; i < text.length; i++) { acc += 1; w.push(acc); if (/[,.?]/.test(text[i]) && text[i + 1] === ' ') acc += 4; }
@@ -560,7 +573,7 @@
     try { sc.currentTime = Math.max(0, V() - SCENE_AT); await sc.play(); } catch (e) {}
     sc.style.opacity = '1';
     await atV(54.3);
-    fl.style.transition = 'none'; fl.style.opacity = '.85'; void fl.offsetWidth; fl.style.transition = 'opacity .7s linear'; fl.style.opacity = '0';   // viền chớp trắng phủ kín màn hình
+    flAll.style.transition = 'none'; flAll.style.opacity = '.85'; void flAll.offsetWidth; flAll.style.transition = 'opacity .7s linear'; flAll.style.opacity = '0';   // viền chớp trắng phủ kín màn hình
     // nhân vật bí ẩn "?" hỏi lại câu trong video (thay cho khung chữ cũ)
     const typeMys = async (text, ts, dur, te) => {
       const tx = mys.querySelector('.tx'), sl = R.api.sleep; tx.textContent = ''; mys.style.display = 'block'; let n = 0;
@@ -568,27 +581,31 @@
       mys.style.display = 'none';
     };
     typeMys('What just happened?', 54.33, .7, 56.5).catch(() => {});
+    (async () => { for (const [a, b] of [[90.1, 90.45], [91.5, 92.05], [93.5, 94.05], [95.17, 95.7]]) { await atV(a); await burstUi((b - a) * 1000); } })().catch(() => {});   // các đợt nhiễu trong video: mỗi đợt là một nhát chặt
     await atV(57.4); slashOnSans({ x: 644, y: 283, scale: .75, ms: 560, mute: true }).catch(() => {});   // tự động chém, không cần bấm; tiếng chém nằm trong video
-    await atV(90.05); chopFrame($('sbShield')); R.chopEls.push($('sbShield'));
+    await atV(90.1); chopFrame($('sbShield')); R.chopEls.push($('sbShield'));
     await atV(91.3); setBg(2); setPhaseUi(2);                 // phase 3: nền tím đỏ hiện dần
-    await atV(91.45); chopFrame($('sbHint')); R.chopEls.push($('sbHint')); const lg = $('sbLeg'); if (lg && R.legOrig === undefined) { R.legOrig = lg.innerHTML; lg.innerHTML = lg.innerHTML.replace(/1 SHIELD, 2 HINT/i, ''); }
-    await atV(93.95); chopFrame($('bX')); R.chopEls.push($('bX')); window.__sansNoX = true; armExitKey();
-    await atV(95.3); chopFrame($('bNext')); R.chopEls.push($('bNext')); window.__sansNoNext = true;
+    await atV(91.52); chopFrame($('sbHint')); R.chopEls.push($('sbHint')); const lg = $('sbLeg'); if (lg && R.legOrig === undefined) { R.legOrig = lg.innerHTML; lg.innerHTML = lg.innerHTML.replace(/1 SHIELD, 2 HINT/i, ''); }
+    await atV(93.52); chopFrame($('bX')); R.chopEls.push($('bX')); window.__sansNoX = true; armExitKey();
+    await atV(95.2); chopFrame($('bNext')); R.chopEls.push($('bNext')); window.__sansNoNext = true;
     // 5) kết thúc bằng chớp trắng, trở lại màn chơi; nhạc phase 3 nối tiếp đúng chỗ
-    try { a3.currentTime = MUS3_OFF + (106.2 - MUS3_AT); } catch (e) {}
+    const SW = 106.52;                                       // vào phase 3 đúng lúc clip mở đầu (V 106.5) bắt đầu
+    try { a3.currentTime = MUS3_OFF + (SW - MUS3_AT); } catch (e) {}
     await atV(105.62);
-    fl.style.transition = 'opacity .15s linear'; fl.style.opacity = '1';   // chớp trắng phủ kín, trùng lúc video chớp
-    await atV(106.15);
+    flAll.style.transition = 'opacity .32s linear'; flAll.style.opacity = '1';   // như video: trắng dần trong 0.3 s, giữ ~0.5 s rồi cắt thẳng
+    await atV(SW);
+    flAll.style.transition = 'none'; flAll.style.opacity = '0';
     box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
     P.currentTime = 0; try { P.play(); } catch (e) {}
     P.addEventListener('ended', () => { if (!R) return; Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle'; try { P.pause(); } catch (e) {} }, { once: true });   // hết nhấp nháy thì chuyển sang đứng thở
-    sc.pause(); sc.style.opacity = '0'; sbs.style.transition = 'none'; sbs.style.opacity = '1';
+    sc.pause(); sc.style.transition = 'none'; sc.style.opacity = '0'; setTimeout(() => { try { sc.style.transition = ''; } catch (e) {} }, 400); sbs.style.transition = 'none'; sbs.style.opacity = '1';
     R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
     setSansHp(50);
-    fl.style.transition = 'opacity .9s'; fl.style.opacity = '0';
+    fl.style.transition = 'none'; fl.style.opacity = '0';
     ['sbHp', 'sbPl', 'sbLeg'].forEach((id) => { $(id).style.opacity = '1'; }); $('sbIt').style.opacity = '1';
     setTimeout(() => { sbs.style.transition = ''; fl.style.transition = 'none'; }, 1000);
     await wait(500);
+    try { flAll.remove(); R.flAll = null; } catch (e) {}
   }
   function armExitKey() {                                   // nút X đã bị chặt: chỉ còn thoát được bằng phím Q
     if (R.qk) return;
@@ -678,7 +695,8 @@
       ['sbShield', 'sbHint', 'bX', 'bNext'].forEach((id) => { const e = $(id); if (e) e.classList.remove('sbChopped'); });
       const m = $('sbMys'); if (m) m.style.display = 'none';
       if (R && R.legOrig !== undefined) { const lg = $('sbLeg'); if (lg) lg.innerHTML = R.legOrig; R.legOrig = undefined; }
-      ['sbBox', 'sbHeart'].forEach((id) => { const e = $(id); if (e) { e.style.transition = ''; e.style.transform = ''; } });
+      ['sbBox', 'sbHeart'].forEach((id) => { const e = $(id); if (e) { e.style.transition = ''; e.style.transform = ''; e.style.translate = ''; e.style.filter = ''; } });
+      if (R && R.flAll) { try { R.flAll.remove(); } catch (e) {} R.flAll = null; }
       const sbs = $('sbSans'); if (sbs) { sbs.style.zIndex = ''; sbs.style.transition = ''; }
     } catch (e) {}
     try {
