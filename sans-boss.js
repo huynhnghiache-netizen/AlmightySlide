@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261228b';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261228c';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -26,7 +26,8 @@
     p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
     p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_end: { f: 'sb-p2_end.mp4', w: 300, h: 280, dy: 2, s: 1.4, cx: 150 },      // cắt từ video chuyển cảnh: gục xuống, ngồi thở, mờ dần
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // cắt từ video chuyển cảnh: Sans đứng thở (vòng lặp 2.7 s)
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // part_10 + part_11 của video gốc: Sans đứng thở, mắt đen cố định (vòng lặp 9.8 s, 60 khung/giây)
+    p3_idleA: { f: 'sb-p3_idleA.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },    // cũng từ video gốc: Sans đứng thở nhưng mắt vẫn nháy (vòng lặp 5.4 s)
     p3_open: { f: 'sb-p3_open.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // cũng từ video: lúc vào phase 3, mắt nhấp nháy đen/trắng + nhiễu màu
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
@@ -177,6 +178,7 @@
   // ---------- video Sans (hai lớp để chuyển clip không bị chớp đen) ----------
   async function setClip(name, o) {
     o = o || {};
+    if (name !== 'p3_idle') stopIdle3();
     const c = CL[name], cur = R.vcur || 'sbVa', nxtId = cur === 'sbVa' ? 'sbVb' : 'sbVa';
     const nv = $(nxtId), ov = $(cur);
     nv.loop = !!o.loop; nv.playbackRate = o.rate || 1;
@@ -491,6 +493,25 @@
     SFX('slash', 1.5, .4);
     setTimeout(() => { try { ov.remove(); } catch (e) {} }, 1300);
   }
+  // Sans phase 3 đổi giữa hai dáng đứng thở theo nhịp nhạc: mắt nháy ('B') <-> mắt đen cố định ('S').
+  // Mốc = giây trong music-sb-p3.mp3, đo từ chính video gốc (part_10-13): nhịp mắt nháy / đứng yên đổi cùng lúc nhạc đổi đoạn
+  const SCHED3 = [[59.2, 'S'], [71.9, 'B'], [76.1, 'S'], [78.9, 'B'], [107.4, 'S'], [114.4, 'B'], [140.4, 'S'], [154.0, 'B']];
+  function idleState(m) { let st = 'B'; for (let i = 0; i < SCHED3.length; i++) if (m >= SCHED3[i][0]) st = SCHED3[i][1]; return st; }
+  function stopIdle3() {
+    if (!R || !R.idleTimer) return;
+    clearInterval(R.idleTimer); R.idleTimer = 0;
+    ['sbVa', 'sbVb'].forEach((id) => { const e = $(id); if (e) e.style.transition = ''; });
+  }
+  function startIdle3(P, Q) {
+    stopIdle3(); R.idleSt = 'B';
+    R.idleTimer = setInterval(() => {
+      if (!R || R.clip !== 'p3_idle') return;
+      const m = R.music ? R.music.currentTime : -1; if (!(m >= 0)) return;
+      const st = idleState(m); if (st === R.idleSt) return;
+      R.idleSt = st; const on = st === 'S' ? P : Q, off = st === 'S' ? Q : P;
+      on.style.opacity = '1'; off.style.opacity = '0'; R.vcur = on.id;       // cắt thẳng như video, không mờ dần
+    }, 80);
+  }
   async function transition23() {
     const sc = $('sbScene'), cap = $('sbCap'), mys = $('sbMys'), sbs = $('sbSans'), box = $('sbBox'), ht = $('sbHeart'), fl = $('sbFlash');
     R.chopEls = [];
@@ -561,7 +582,7 @@
     const P = VID(), Q = P.id === 'sbVa' ? $('sbVb') : $('sbVa');
     await R.api.sleep(260);
     {
-      const c = CL.p3_idle, cs = c.s || S; Q.loop = true; Q.muted = true;
+      const c = CL.p3_idleA, cs = c.s || S; Q.loop = true; Q.muted = true;
       Q.style.width = (c.w * cs) + 'px'; Q.style.height = (c.h * cs) + 'px'; Q.style.left = (CX - c.cx * cs) + 'px'; Q.style.top = (TOP + c.dy * cs) + 'px';
       Q.src = blobs[c.f] || A(c.f);
       await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; Q.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { Q.load(); } catch (e) {} });
@@ -597,8 +618,19 @@
     flAll.style.transition = 'none'; flAll.style.opacity = '0';
     box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
     P.currentTime = 0; try { P.play(); } catch (e) {}
-    { const pd = (P.duration && isFinite(P.duration)) ? P.duration : 2.2; setTimeout(() => { try { if (R) Q.play(); } catch (e) {} }, Math.max(0, (pd - .08) * 1000)); }   // clip đứng thở chạy từ đầu, nối ngay khi clip mở đầu hết
-    P.addEventListener('ended', () => { if (!R) return; Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle'; try { P.pause(); } catch (e) {} }, { once: true });   // hết nhấp nháy thì chuyển sang đứng thở
+    try { Q.currentTime = 0; Q.play(); } catch (e) {}          // dáng đứng thở (mắt nháy) chạy ngầm ngay từ giờ để lúc nối không bị khựng
+    P.addEventListener('ended', async () => {                   // hết đoạn mở đầu thì cắt thẳng sang đứng thở (mắt còn nháy)
+      if (!R) return;
+      P.style.transition = 'none'; Q.style.transition = 'none';
+      Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle';
+      try { P.pause(); } catch (e) {}
+      // nạp sẵn dáng mắt đen cố định vào P (đang ẩn), chạy ngầm; lúc nhạc lên cao trào sẽ đổi sang dáng này
+      const c = CL.p3_idle; P.loop = true; P.muted = true; P.playbackRate = 1;
+      P.src = blobs[c.f] || A(c.f);
+      await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; P.addEventListener('canplay', f, { once: true }); setTimeout(f, 1500); try { P.load(); } catch (e) {} });
+      try { P.currentTime = 0; await P.play(); } catch (e) {}
+      if (R && R.clip === 'p3_idle') startIdle3(P, Q);
+    }, { once: true });
     sc.pause(); sc.style.transition = 'none'; sc.style.opacity = '0'; setTimeout(() => { try { sc.style.transition = ''; } catch (e) {} }, 400); sbs.style.transition = 'none'; sbs.style.opacity = '1';
     R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
     setSansHp(50);
@@ -689,6 +721,7 @@
   }
 
   function cleanup() {
+    try { stopIdle3(); } catch (e) {}
     try { if (R) { cancelAnimationFrame(R.raf); cancelAnimationFrame(R.graf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
     try {                                                   // trả lại các khung đã bị chặt và nút X / nút bỏ qua
       if (R && R.qk) document.removeEventListener('keydown', R.qk, true);
