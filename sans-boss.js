@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261228c';                                   // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261229a';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -26,9 +26,9 @@
     p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
     p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_end: { f: 'sb-p2_end.mp4', w: 300, h: 280, dy: 2, s: 1.4, cx: 150 },      // cắt từ video chuyển cảnh: gục xuống, ngồi thở, mờ dần
-    p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // part_10 + part_11 của video gốc: Sans đứng thở, mắt đen cố định (vòng lặp 9.8 s, 60 khung/giây)
-    p3_idleA: { f: 'sb-p3_idleA.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },    // cũng từ video gốc: Sans đứng thở nhưng mắt vẫn nháy (vòng lặp 5.4 s)
-    p3_open: { f: 'sb-p3_open.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // cũng từ video: lúc vào phase 3, mắt nhấp nháy đen/trắng + nhiễu màu
+    p3_tl: { f: 'sb-p3_tl.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },          // part_10 + part_11 của video gốc, NGUYÊN các khung 29,97 fps (973 khung = 32,5 s): mở đầu, mắt nháy, đổi dáng đúng nhịp nhạc... chạy khít với nhạc phase 3 từ lúc vào đến giây 78,8 của nhạc
+    p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // vòng lặp dự phòng, mắt đen cố định (225 khung, nối vòng đã chọn cho khớp dáng)
+    p3_idleA: { f: 'sb-p3_idleA.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },    // vòng lặp dự phòng, mắt vẫn nháy (162 khung)
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
@@ -493,23 +493,42 @@
     SFX('slash', 1.5, .4);
     setTimeout(() => { try { ov.remove(); } catch (e) {} }, 1300);
   }
-  // Sans phase 3 đổi giữa hai dáng đứng thở theo nhịp nhạc: mắt nháy ('B') <-> mắt đen cố định ('S').
-  // Mốc = giây trong music-sb-p3.mp3, đo từ chính video gốc (part_10-13): nhịp mắt nháy / đứng yên đổi cùng lúc nhạc đổi đoạn
-  const SCHED3 = [[59.2, 'S'], [71.9, 'B'], [76.1, 'S'], [78.9, 'B'], [107.4, 'S'], [114.4, 'B'], [140.4, 'S'], [154.0, 'B']];
+  // Sans phase 3: dáng đứng thở lấy NGUYÊN các khung của video gốc (29,97 khung/giây, không nội suy, không bỏ khung).
+  // 1) sb-p3_tl.mp4 (973 khung = 32,5 s) chạy liền một mạch từ lúc vào phase 3: mở đầu, mắt nháy, rồi đúng nhịp nhạc đổi sang mắt đen
+  //    (cú đổi dáng là cảnh thật trong video), đổi lại, ... đến giây 78,8 của nhạc. Các chỗ ghép trong file đã được chọn cho khớp dáng Sans.
+  // 2) Sau đó là hai vòng lặp (mắt nháy 'B' / mắt đen 'S'); đổi giữa chúng theo mốc nhạc bên dưới, cho vòng kia chạy ngầm đúng pha khớp dáng rồi mới cắt.
+  const FPS3 = 30000 / 1001, NA3 = 162, NB3 = 225, SW_LEAD = 10;
+  const A2B = [160,94,133,37,119,7,7,201,172,172,140,111,143,144,144,81,147,148,149,150,122,103,103,185,155,154,158,126,128,130,96,160,65,147,193,166,200,139,139,140,171,85,167,174,174,79,50,50,66,179,208,182,183,183,183,153,153,153,189,190,191,63,63,194,194,30,224,3,142,200,201,201,203,119,119,205,207,180,15,15,17,210,100,100,102,151,122,22,219,220,90,166,166,30,30,31,224,31,224,82,53,53,119,37,104,74,72,44,44,15,17,15,180,180,179,179,36,119,221,26,58,59,27,27,30,223,223,33,33,163,64,93,20,102,40,73,73,73,73,43,12,12,207,177,177,176,175,116,166,166,86,87,56,58,88,88,91,63,65,66,161,96];   // khung của vòng mắt đen khớp dáng nhất với từng khung của vòng mắt nháy
+  const B2A = [95,97,65,67,148,119,5,5,102,103,103,132,140,110,82,110,79,110,50,76,132,103,87,89,4,70,120,122,122,124,93,97,63,128,34,116,116,103,86,85,105,106,106,139,107,80,50,77,49,48,46,45,44,100,119,150,152,150,121,121,119,125,62,61,130,158,159,50,140,133,106,136,106,136,105,105,19,2,130,45,15,15,15,65,65,68,150,151,154,119,90,4,88,59,1,0,161,161,81,81,82,51,133,105,85,103,87,5,72,42,147,11,12,12,97,95,125,147,90,117,4,87,86,85,84,26,26,26,81,80,29,0,0,19,116,102,5,7,7,38,10,68,68,12,13,15,15,145,17,18,19,85,57,57,25,24,25,54,26,50,0,160,158,129,62,34,149,35,151,40,40,40,40,7,43,146,145,46,142,49,77,50,51,52,54,25,55,55,85,58,59,60,62,34,63,128,97,65,68,10,69,70,7,72,102,102,19,76,50,77,81,80,110,82,51,133,85,86,87,88,89,90,91,125,66];   // và ngược lại
+  // Mốc = giây trong music-sb-p3.mp3, đo từ chính video gốc (part_10-13); các mốc trước 78,8 đã nằm sẵn trong sb-p3_tl.mp4
+  const SCHED3 = [[107.2, 'S'], [114.2, 'B'], [140.2, 'S'], [153.8, 'B']];
   function idleState(m) { let st = 'B'; for (let i = 0; i < SCHED3.length; i++) if (m >= SCHED3[i][0]) st = SCHED3[i][1]; return st; }
   function stopIdle3() {
-    if (!R || !R.idleTimer) return;
-    clearInterval(R.idleTimer); R.idleTimer = 0;
+    if (!R) return;
+    if (R.hoTimer) { clearInterval(R.hoTimer); R.hoTimer = 0; }
+    if (R.swapT) { clearTimeout(R.swapT); R.swapT = 0; }
+    if (R.idleTimer) { clearInterval(R.idleTimer); R.idleTimer = 0; }
     ['sbVa', 'sbVb'].forEach((id) => { const e = $(id); if (e) e.style.transition = ''; });
   }
+  function swap3(P, Q, st) {                                // P = vòng mắt đen ('S'), Q = vòng mắt nháy ('B')
+    const toS = st === 'S', on = toS ? P : Q, off = toS ? Q : P;
+    const nOff = toS ? NA3 : NB3, nOn = toS ? NB3 : NA3, tbl = toS ? A2B : B2A;
+    let i = Math.round(off.currentTime * FPS3) % nOff; if (!(i >= 0)) i = 0;
+    const j = tbl[(i + SW_LEAD) % nOff] | 0;                // khung của vòng kia khớp dáng với khung sẽ hiện ra lúc cắt
+    try { on.currentTime = (((j - SW_LEAD) % nOn + nOn) % nOn) / FPS3; } catch (e) {}   // vòng kia chạy ngầm, tới lúc cắt vừa đúng khung j
+    R.swapT = setTimeout(() => {
+      R.swapT = 0; if (!R || R.clip !== 'p3_idle') return;
+      on.style.opacity = '1'; off.style.opacity = '0'; R.vcur = on.id;      // cắt thẳng như video, không mờ dần
+    }, SW_LEAD / FPS3 * 1000);
+  }
   function startIdle3(P, Q) {
-    stopIdle3(); R.idleSt = 'B';
+    if (R.idleTimer) { clearInterval(R.idleTimer); R.idleTimer = 0; }
+    R.idleSt = 'B';
     R.idleTimer = setInterval(() => {
       if (!R || R.clip !== 'p3_idle') return;
       const m = R.music ? R.music.currentTime : -1; if (!(m >= 0)) return;
       const st = idleState(m); if (st === R.idleSt) return;
-      R.idleSt = st; const on = st === 'S' ? P : Q, off = st === 'S' ? Q : P;
-      on.style.opacity = '1'; off.style.opacity = '0'; R.vcur = on.id;       // cắt thẳng như video, không mờ dần
+      R.idleSt = st; swap3(P, Q, st);
     }, 80);
   }
   async function transition23() {
@@ -577,8 +596,9 @@
     ['sbBgA', 'sbBgB'].forEach((id) => { $(id).style.transition = 'opacity 1.4s'; $(id).style.opacity = '0'; }); $('sbBgFx').innerHTML = '';
     await atV(48.8); sbs.style.transition = 'none'; sbs.style.zIndex = '';
     slide(box, 72); slide(ht, 72);                           // khung hạ xuống ngay dưới chân Sans đang đứng trong cảnh Gaster
-    // Sans phase 3 cắt từ chính video: mở đầu mắt nhấp nháy đen/trắng rồi đứng thở. Nạp sẵn cả hai clip khi còn ẩn
-    await setClip('p3_open', { hold: true });
+    // Sans phase 3 cắt từ chính video, nguyên các khung gốc: mở đầu mắt nhấp nháy, đứng thở, đổi dáng theo nhạc (sb-p3_tl.mp4, chạy liền 32 s).
+    // Nạp sẵn nó và vòng lặp mắt nháy (dùng khi nó chạy hết) lúc còn ẩn
+    await setClip('p3_tl', { hold: true });
     const P = VID(), Q = P.id === 'sbVa' ? $('sbVb') : $('sbVa');
     await R.api.sleep(260);
     {
@@ -586,7 +606,7 @@
       Q.style.width = (c.w * cs) + 'px'; Q.style.height = (c.h * cs) + 'px'; Q.style.left = (CX - c.cx * cs) + 'px'; Q.style.top = (TOP + c.dy * cs) + 'px';
       Q.src = blobs[c.f] || A(c.f);
       await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; Q.addEventListener('canplay', f, { once: true }); setTimeout(f, 1200); try { Q.load(); } catch (e) {} });
-      try { Q.currentTime = 0; await Q.play(); Q.pause(); Q.currentTime = 0; } catch (e) {}   // làm nóng bộ giải mã rồi đứng ở khung đầu, chờ đến lúc clip mở đầu hết
+      try { Q.currentTime = 0; await Q.play(); Q.pause(); Q.currentTime = 0; } catch (e) {}   // làm nóng bộ giải mã rồi đứng ở khung đầu, chờ đến lúc sb-p3_tl.mp4 chạy hết
       Q.style.opacity = '0'; P.style.opacity = '1';
     }
     // 4) Gaster hiện ở góc phải, cười một tiếng, rồi chớp trắng và Sans đứng dậy (cả đoạn này nằm trong video)
@@ -617,20 +637,34 @@
     await atV(SW);
     flAll.style.transition = 'none'; flAll.style.opacity = '0';
     box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
-    P.currentTime = 0; try { P.play(); } catch (e) {}
-    try { Q.currentTime = 0; Q.play(); } catch (e) {}          // dáng đứng thở (mắt nháy) chạy ngầm ngay từ giờ để lúc nối không bị khựng
-    P.addEventListener('ended', async () => {                   // hết đoạn mở đầu thì cắt thẳng sang đứng thở (mắt còn nháy)
-      if (!R) return;
+    if (P.currentTime > .001) P.currentTime = 0;
+    try { P.play(); } catch (e) {}                               // sb-p3_tl.mp4 chạy cùng lúc nhạc phase 3 bắt đầu: khung thứ n ứng với giây 46,33 + n/29,97 của nhạc
+    // Hết sb-p3_tl.mp4 (giây 78,8 của nhạc, nếu người chơi còn ở phase 3): khung cuối đã được chọn khớp dáng với khung đầu của vòng lặp mắt nháy (Q),
+    // nên cắt thẳng sang Q là liền mạch. Rồi nạp vòng lặp mắt đen vào P (ẩn, chạy ngầm) để lúc nhạc lên cao trào đổi sang.
+    const handoff = () => {
+      if (!R || R.p3handed || R.clip !== 'p3_tl') return; R.p3handed = true;
+      if (R.hoTimer) { clearInterval(R.hoTimer); R.hoTimer = 0; }
       P.style.transition = 'none'; Q.style.transition = 'none';
+      try { Q.play(); } catch (e) {}
       Q.style.opacity = '1'; P.style.opacity = '0'; R.vcur = Q.id; R.clip = 'p3_idle';
       try { P.pause(); } catch (e) {}
-      // nạp sẵn dáng mắt đen cố định vào P (đang ẩn), chạy ngầm; lúc nhạc lên cao trào sẽ đổi sang dáng này
-      const c = CL.p3_idle; P.loop = true; P.muted = true; P.playbackRate = 1;
-      P.src = blobs[c.f] || A(c.f);
-      await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; P.addEventListener('canplay', f, { once: true }); setTimeout(f, 1500); try { P.load(); } catch (e) {} });
-      try { P.currentTime = 0; await P.play(); } catch (e) {}
-      if (R && R.clip === 'p3_idle') startIdle3(P, Q);
-    }, { once: true });
+      (async () => {
+        const c = CL.p3_idle; P.loop = true; P.muted = true; P.playbackRate = 1;
+        P.src = blobs[c.f] || A(c.f);
+        await new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; P.addEventListener('canplay', f, { once: true }); setTimeout(f, 1500); try { P.load(); } catch (e) {} });
+        try { P.currentTime = 0; await P.play(); } catch (e) {}
+        if (R && R.clip === 'p3_idle') startIdle3(P, Q);
+      })();
+    };
+    P.addEventListener('ended', handoff, { once: true });
+    R.hoTimer = setInterval(() => {                             // canh sát khung cuối để cắt ngay, không đợi sự kiện 'ended'
+      if (!R || R.clip !== 'p3_tl') return;
+      const d = P.duration; if (!(d > 0)) return;
+      if (P.currentTime >= d - .05) handoff();
+      else if (P.currentTime >= d - 2.2 && !R.p3warm) {         // 2 giây trước khi hết: làm nóng lại bộ giải mã của vòng lặp mắt nháy
+        R.p3warm = true; (async () => { try { Q.currentTime = 0; await Q.play(); Q.pause(); Q.currentTime = 0; } catch (e) {} })();
+      }
+    }, 8);
     sc.pause(); sc.style.transition = 'none'; sc.style.opacity = '0'; setTimeout(() => { try { sc.style.transition = ''; } catch (e) {} }, 400); sbs.style.transition = 'none'; sbs.style.opacity = '1';
     R.music = R.api.musicAdopt(a3, .62, false); loopFrom(R.music, 24);
     setSansHp(50);
