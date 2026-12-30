@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261229b';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261229c';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -725,9 +725,40 @@
   }
 
   // ======================= vào / ra =======================
+  // ---- bảng đo khi mở trang với ?dbg : báo số liệu thật trên máy người chơi (fps, khung video rớt, lệch tiếng/hình) ----
+  function wantDbg() { try { return /[?&]dbg\b/.test(location.search) || /[?&]dbg\b/.test(window.top.location.search); } catch (e) { try { return /[?&]dbg\b/.test(location.search); } catch (e2) { return false; } } }
+  function startDbg() {
+    if (!wantDbg() || !R) return;
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:4px;top:4px;z-index:100000;background:rgba(0,0,0,.78);color:#0f0;font:11px/1.35 monospace;padding:5px 7px;white-space:pre;pointer-events:none;max-width:96vw';
+    document.body.appendChild(el); R.dbgEl = el;
+    const S = { raf: [], lt: 0, ltMax: 0, vf: { id: '', last: 0, dt: [] }, t0: performance.now() };
+    let last = performance.now();
+    const loop = (t) => { S.raf.push(t - last); last = t; R.dbgRaf = requestAnimationFrame(loop); };
+    R.dbgRaf = requestAnimationFrame(loop);
+    try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { S.lt++; S.ltMax = Math.max(S.ltMax, e.duration); } }).observe({ entryTypes: ['longtask'] }); } catch (e) {}
+    const hook = (v) => {
+      if (v.__dbg || !v.requestVideoFrameCallback) return; v.__dbg = 1;
+      const cb = (now) => { if (v.id === R.vcur || v.style.opacity === '1') { if (S.vf.id === v.id && S.vf.last) S.vf.dt.push(now - S.vf.last); S.vf.id = v.id; S.vf.last = now; } v.requestVideoFrameCallback(cb); };
+      v.requestVideoFrameCallback(cb);
+    };
+    R.dbgTimer = setInterval(() => {
+      ['sbVa', 'sbVb'].forEach((id) => { const v = $(id); if (v) hook(v); });
+      const r = S.raf.splice(0).sort((a, b) => a - b), d = S.vf.dt.splice(0);
+      const fps = r.length, p95 = r.length ? r[Math.floor(r.length * .95)] : 0, mx = r.length ? r[r.length - 1] : 0;
+      const v = (typeof VID === 'function') ? VID() : null; let q = null; try { q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null; } catch (e) {}
+      const n = d.length, c33 = d.filter((x) => x > 25 && x < 42).length, c50 = d.filter((x) => x >= 42 && x < 58).length, cb = d.filter((x) => x >= 58).length;
+      const m = R.music ? R.music.currentTime : -1;
+      let off = ''; if (R.clip === 'p3_tl' && v && m >= 0) off = '  lech tieng-hinh: ' + Math.round((m - 46.33 - v.currentTime) * 1000) + 'ms (+ = hinh tre)';
+      el.textContent = 'DBG ' + (R.clip || '-') + '  nhac ' + (m >= 0 ? m.toFixed(1) : '-') + 's\n' +
+        'trang: ' + fps + ' fps  p95 ' + p95.toFixed(0) + 'ms  max ' + mx.toFixed(0) + 'ms  longtask ' + S.lt + ' (max ' + S.ltMax.toFixed(0) + 'ms)\n' +
+        'video: ' + (q ? 'rot ' + q.droppedVideoFrames + '/' + q.totalVideoFrames : 'n/a') + '  khung/s ' + n + '  deu(33ms) ' + c33 + '  hoi tre(50ms) ' + c50 + '  tre nang(>58ms) ' + cb + off;
+    }, 1000);
+  }
+  function stopDbg() { try { if (R && R.dbgTimer) clearInterval(R.dbgTimer); if (R && R.dbgRaf) cancelAnimationFrame(R.dbgRaf); if (R && R.dbgEl) R.dbgEl.remove(); } catch (e) {} }
   async function run(api) {
     R = { api, t: api.t, snd: null, bag: [], hp: HP_MAX, ph: 0, shieldUsed: false, hintUsed: false, busy: false, ready: false, vcur: 'sbVb', bgTop: 'B', music: null, sweat: [] };
-    build(api);
+    build(api); startDbg();
     await Promise.all([loadSounds(api), warm()]);
     api.chk(R.t);
     api.stage.classList.remove('flo', 'evil', 'boss', 'dark', 'gas', 'qdark'); api.stage.classList.add('sboss');
@@ -756,6 +787,7 @@
 
   function cleanup() {
     try { stopIdle3(); } catch (e) {}
+    try { stopDbg(); } catch (e) {}
     try { if (R) { cancelAnimationFrame(R.raf); cancelAnimationFrame(R.graf); if (R.kd) document.removeEventListener('keydown', R.kd, true); } } catch (e) {}
     try {                                                   // trả lại các khung đã bị chặt và nút X / nút bỏ qua
       if (R && R.qk) document.removeEventListener('keydown', R.qk, true);
