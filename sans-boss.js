@@ -144,7 +144,7 @@
       '<div id="sbBub" class="r"></div><div id="sbCap"></div>' +
       '<div id="sbBlack"></div></div>' +
       '<div id="sbVig"></div>' +
-      '<div id="sbHp"><div class="nm"><span>SANS</span><span id="sbPhase">PHASE 1 / 4</span></div><div class="bar"><i></i></div></div>' +
+      '<div id="sbHp"><div class="nm"><span>SANS</span><span id="sbPhase">PHASE 1 / 3</span></div><div class="bar"><i></i></div></div>' +
       '<div id="sbPl"><div class="lb"><span>CHARA</span><span>LV 19</span><span>HP</span><div class="hb"><i></i></div><span id="sbHpN">15 / 15</span></div></div>' +
       '<div id="sbLeg">RIGHT ANSWER<br>= HIT SANS<br><br>WRONG ANSWER<br>= BLASTER ON YOUR HEART<br><br>KEYS: A-H ANSWER<br>1 SHIELD, 2 HINT</div>' +
       '<div id="sbIt">' +
@@ -219,7 +219,7 @@
     }
     if (i === 3) add('left:0;top:0;width:1280px;height:720px;background:radial-gradient(circle at 50% 40%, rgba(255,40,60,.22), transparent 60%);', [{ opacity: .3 }, { opacity: 1 }, { opacity: .3 }], 1400, 0);
   }
-  function setPhaseUi(i) { $('sbPhase').textContent = 'PHASE ' + (i + 1) + ' / 4'; R.ph = i; }
+  function setPhaseUi(i) { $('sbPhase').textContent = 'PHASE ' + (i + 1) + ' / 3'; R.ph = i; }
   function setSansHp(pct) { $('sbHp').querySelector('.bar i').style.width = pct + '%'; }
   function drawHp() {
     const hp = Math.max(0, R.hp), i = $('sbPl').querySelector('.hb i'), over = hp > HP_MAX;
@@ -786,10 +786,10 @@
     await setClip('p1_idle', { loop: true }); await api.fadeIn(500); api.chk(R.t);
     await talk('q', 'That is SANS. And this time, he is not holding back.');
     await talk('q', 'You have 15 HP. Answer his questions: a right answer attacks him, but a wrong answer lets a GASTER BLASTER hit your heart.');
-    await talk('q', 'He has 4 phases, and every phase needs 2 right answers. The more he is hurt, the more answers you have to choose from!');
+    await talk('q', 'He has 3 phases, and every phase needs 2 right answers. The more he is hurt, the more answers you have to choose from!');
     await talk('q', 'The SHIELD gives you +3 HP, and the HINT removes half of the wrong answers. Each one can only be used once.');
     await talk('q', 'Win and you get 1 candy. Lose, and there is no second try. Candy only shows up when the fight ends. Good luck!');
-    let r = await phase1(); if (r === 'ok') r = await phase2(); if (r === 'ok') r = await phase3(); if (r === 'ok') { await lastChance(); r = await phase4(); }
+    let r = await phase1(); if (r === 'ok') r = await phase2(); if (r === 'ok') r = await phase3(); /* phase 4 đã bỏ: cảnh kết (video part_15) sẽ làm sau, tạm thời thắng phase 3 là nhận kẹo */
     if (r === 'lose') {
       R.api.musicStop(.6); await hidePanel(); showHud(false);
       await wait(400); await heartBreak(); R.api.chk(R.t);
