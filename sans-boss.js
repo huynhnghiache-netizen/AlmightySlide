@@ -547,9 +547,10 @@
     let useClock = false, tClock = 0;
     await new Promise((res) => { au.addEventListener('playing', res, { once: true }); setTimeout(res, 1800); });
     if (au.paused || au.currentTime < 0.01) { useClock = true; tClock = performance.now(); try { au.play(); } catch (e) {} }
-    let lastA = -1, lastW = 0;
+    let lastA = -1, lastW = 0, endW = 0, endV = 0;
     const V = () => {                                       // đồng hồ chính: currentTime của âm thanh, làm mượt giữa hai lần cập nhật
       if (useClock) return (performance.now() - tClock) / 1000 + V0;
+      if (au.ended) { if (!endW) { endW = performance.now(); endV = au.currentTime + V0; } return endV + (performance.now() - endW) / 1000; }   // file tiếng hết trước mốc vào phase 3: đếm tiếp bằng đồng hồ máy
       const a = au.currentTime, now = performance.now(); if (a !== lastA) { lastA = a; lastW = now; }
       return a + Math.min(.05, (now - lastW) / 1000) + V0;
     };
@@ -632,8 +633,24 @@
     // 5) kết thúc bằng chớp trắng, trở lại màn chơi; nhạc phase 3 nối tiếp đúng chỗ
     const SW = 106.52;                                       // vào phase 3 đúng lúc clip mở đầu (V 106.5) bắt đầu
     try { a3.currentTime = MUS3_OFF + (SW - MUS3_AT); } catch (e) {}
+    // nhạc phase 3 chạy ngầm (tiếng 0) từ trước, canh khớp với tiếng của cảnh; tới lúc trắng chỉ đổi tiếng, không phải bấm phát lúc đó nên không hở nhịp
+    const want = () => MUS3_OFF + (V() - MUS3_AT);
+    const wantRaw = () => MUS3_OFF + (au.ended ? V() : au.currentTime + V0) - MUS3_AT;   // đọc thẳng đồng hồ tiếng (không làm mượt) để so cho đúng với đồng hồ của nhạc kia
+    const a3Sync = (tol) => !a3.paused && a3.currentTime > 1 && Math.abs(a3.currentTime - wantRaw()) < (tol || .03);
+    await atV(103.3);
+    (async () => {
+      let lead = .08;                                         // bù độ trễ tua của trình duyệt, tự học qua từng lần canh
+      try { a3.volume = 0; a3.currentTime = Math.max(0, wantRaw() + lead); await a3.play(); } catch (e) { return; }
+      for (let k = 0; k < 9 && R; k++) {
+        await R.api.sleep(160); if (a3Sync()) break;
+        const d = a3.currentTime - wantRaw(); lead = Math.max(0, Math.min(.5, lead - d));
+        try { a3.currentTime = wantRaw() + lead; } catch (e) {}
+      }
+    })();
     await atV(105.62);
-    flAll.style.transition = 'opacity .32s linear'; flAll.style.opacity = '1';   // như video: trắng dần trong 0.3 s, giữ ~0.5 s rồi cắt thẳng
+    flAll.style.transition = 'opacity .32s linear'; flAll.style.opacity = '1';
+    await atV(106.3);
+    if (a3Sync(.06)) { a3.volume = Math.min(1, au.volume * .62 / .9); au.volume = 0; }   // đổi tiếng ngay trong lúc trắng, hai bản nhạc cùng một bản nên liền mạch   // như video: trắng dần trong 0.3 s, giữ ~0.5 s rồi cắt thẳng
     await atV(SW);
     flAll.style.transition = 'none'; flAll.style.opacity = '0';
     box.style.transition = 'none'; ht.style.transition = 'none'; box.style.transform = ''; ht.style.transform = ''; box.style.opacity = ''; ht.style.opacity = '';
