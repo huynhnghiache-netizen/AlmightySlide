@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261229c';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261231a';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -117,6 +117,16 @@
   .sbOpt.good { border-color: #5dff7a; background: #07260d; } .sbOpt.bad { border-color: #ff4455; background: #2a060b; } .sbOpt.lock { cursor: default; } .sbOpt.gone { visibility: hidden; }
   #sbOpts.few .sbOpt { height: 42px; font-size: 20px; }
   #sbSay { position: absolute; left: 22px; right: 22px; bottom: 6px; font: 10px 'Press Start 2P', monospace; color: #ff8a8a; text-align: center; display: none; }
+  #sbSv { position: absolute; width: 180px; height: 254px; background-repeat: no-repeat; background-size: 1440px 254px; image-rendering: pixelated; z-index: 4; display: none; transform-origin: 50% 100%; filter: drop-shadow(0 0 12px rgba(120,220,255,.35)); }
+  #sbSansF { position: absolute; z-index: 3; display: none; opacity: 0; image-rendering: pixelated; height: 280px; left: 500px; top: 96px; transition: opacity 1.1s; }
+  #sbRing { position: absolute; left: 0; top: 0; width: 60px; height: 60px; border-radius: 50%; z-index: 5; display: none; pointer-events: none; border: 6px solid #7fe8ff; box-shadow: 0 0 30px #7fe8ff, inset 0 0 30px #7fe8ff; }
+  #sbChoiceTx { position: absolute; left: 0; right: 0; top: 470px; text-align: center; font: 14px/1.8 'Press Start 2P', monospace; color: #fff; text-shadow: 3px 3px 0 #000; z-index: 7; display: none; }
+  #sbChoice { position: absolute; left: 0; right: 0; top: 530px; display: none; justify-content: center; gap: 110px; z-index: 7; pointer-events: none; }
+  #sbChoice button { pointer-events: auto; }
+  #sbChoice button { font: 22px 'Press Start 2P', monospace; padding: 20px 38px; background: #000; border: 6px solid; cursor: pointer; text-shadow: 2px 2px 0 #000; animation: sbChIn .5s steps(5); }
+  @keyframes sbChIn { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+  #sbChoice .f { color: #ff8a2a; border-color: #ff8a2a; } #sbChoice .m { color: #ffe94a; border-color: #ffe94a; }
+  #sbChoice .f:hover { background: #ff8a2a; color: #000; } #sbChoice .m:hover { background: #ffe94a; color: #000; }
   #sbEnd { position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
   .shard { position: absolute; width: 9px; height: 9px; background: #ff1a1a; z-index: 7; pointer-events: none; }
   #stage.sboss { --bg1: #000; --bg2: #000; --line: #8a93b8; --acc: #cfd8ff; background: #000 !important; }
@@ -141,6 +151,8 @@
       '<div id="sbSansFx"></div>' +
       '<video id="sbSlash" muted playsinline preload="auto"></video>' +
       '<div id="sbBox"></div><div id="sbHeart" class="beat"><canvas width="21" height="21"></canvas></div>' +
+      '<div id="sbRing"></div><img id="sbSansF" alt="">' +
+      '<div id="sbSv"></div><div id="sbChoiceTx"></div><div id="sbChoice"><button type="button" class="f" id="sbFight">FIGHT</button><button type="button" class="m" id="sbMercy">MERCY</button></div>' +
       '<div id="sbBub" class="r"></div><div id="sbCap"></div>' +
       '<div id="sbBlack"></div></div>' +
       '<div id="sbVig"></div>' +
@@ -163,7 +175,7 @@
     const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4']);
     warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     try { fetch(A('sfx-p23.mp3')); fetch(A('music-sb-p3.mp3')); } catch (e) {}
-    ['gaster.png', 'blaster.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
+    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
     return warmP;
   }
   async function loadSounds(api) {
@@ -172,7 +184,7 @@
     await Promise.all(Object.keys(SOUND).map((k) => R.snd[k] ? 0 : api.loadBuf(A(SOUND[k])).then((b) => { R.snd[k] = b; }).catch(() => {})));
   }
   const SFX = (name, rate, vol) => { try { return R.snd && R.snd[name] ? R.api.sfxX(R.snd[name], rate, vol) : null; } catch (e) { return null; } };
-  function loopFrom(el, t) { try { el.addEventListener('ended', () => { try { el.currentTime = t; el.play(); } catch (e) {} }); } catch (e) {} }
+  function loopFrom(el, t) { try { el.addEventListener('ended', () => { if (R && R.noLoop) return; try { el.currentTime = t; el.play(); } catch (e) {} }); } catch (e) {} }
   const wait = async (ms) => { await R.api.sleep(ms); R.api.chk(R.t); };
 
   // ---------- video Sans (hai lớp để chuyển clip không bị chớp đen) ----------
@@ -714,10 +726,71 @@
     if (await askUntilRight() === 'lose') return 'lose';
     await dodge(); await bubble('Hmph.', { g: 1, hold: 400 });
     if (await askUntilRight() === 'lose') return 'lose';
-    // chém lần hai: vết chém thứ hai tạo thành chữ X, Sans tan biến
-    const xv = await setClip('p3_x', { loop: false }); setTimeout(() => { if (R) SFX('slash'); }, 1300); setTimeout(() => { if (R) { SFX('hit'); shake(380, 8); } }, 1900); setSansHp(25);
-    await ended(xv); R.api.chk(R.t); $('sbSans').style.opacity = '0';
+    return await finale();
+  }
+  // ---------- cảnh kết: chém xong, màn hình trắng, chỉ còn Sans và hai nút FIGHT / MERCY ----------
+  const SV_W = 180, SV_FEET = 424;
+  function svFrame(i) { $('sbSv').style.backgroundPosition = (-i * SV_W) + 'px 0'; }
+  function svPlace(cx, sc) { R.svx = cx; const v = $('sbSv'); v.style.display = 'block'; v.style.backgroundImage = 'url(' + (blobs['sb-savior.png'] || A('sb-savior.png')) + ')'; v.style.left = (cx - SV_W / 2) + 'px'; v.style.top = (SV_FEET - 254) + 'px'; v.style.transform = 'scale(' + (sc || 1.3) + ')'; }
+  async function svWalk(fromX, toX, ms) {                    // đi vào: lặp 8 khung bước chân, dừng ở khung đứng
+    const v = $('sbSv'); svPlace(fromX); let f = 0; const t0 = performance.now();
+    const fr = setInterval(() => { svFrame(f++ % 8); }, 105);
+    const an = v.animate([{ left: (fromX - SV_W / 2) + 'px' }, { left: (toX - SV_W / 2) + 'px' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+    await an.finished.catch(() => {}); clearInterval(fr); v.style.left = (toX - SV_W / 2) + 'px'; an.cancel(); svFrame(3);
+    v.animate([{ translate: '0 0' }, { translate: '0 -5px' }, { translate: '0 0' }], { duration: 1000, iterations: Infinity, easing: 'steps(3)' });
+  }
+  const svSay = (t, o) => { const w = Math.min(400, 34 + t.length * 11.4); return bubble(t, Object.assign({ side: 'l', x: Math.max(20, (R.svx || 450) - 118 - w), y: 96 }, o || {})); };
+  function ringAt(x, y, col) { const r = $('sbRing'); r.style.display = 'block'; if (col) { r.style.borderColor = col; r.style.boxShadow = '0 0 30px ' + col + ', inset 0 0 30px ' + col; } r.style.left = (x - 30) + 'px'; r.style.top = (y - 30) + 'px'; r.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(9)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => { r.style.display = 'none'; }; }
+  function askEnding() {
+    return new Promise((res) => {
+      const c = $('sbChoice'), t = $('sbChoiceTx'); t.textContent = '* Sans is waiting for your choice.'; t.style.display = 'block'; c.style.display = 'flex';
+      const pick = (v) => { c.style.display = 'none'; t.style.display = 'none'; res(v); };
+      $('sbFight').onclick = () => pick('fight'); $('sbMercy').onclick = () => pick('mercy');
+    });
+  }
+  async function finale() {
+    // câu cuối đúng: chém trúng, rồi trắng xoá màn hình, chỉ còn Sans
+    await hidePanel(); showHud(false);
+    await slashOnSans({ ms: 700 }); hurtSans(10); await wait(250);
+    const fl = $('sbFlash'); fl.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 1500 });
+    await wait(650); $('sbBox').style.visibility = 'hidden'; $('sbHeart').style.visibility = 'hidden'; shake(300, 6);
+    await wait(900);
+    R.noLoop = true;                                        // nhạc chạy tới hết, không lặp lại
+    const ch = await askEnding();
+    if (ch === 'fight') await endFight(); else await endMercy();
     return 'ok';
+  }
+  async function endFight() {
+    const sl = slashOnSans({ ms: 900 });                    // nhát chém xuống Sans...
+    await wait(330);
+    svPlace(450); svFrame(3); flash(.95, 420); SFX('blk'); shake(340, 10); ringAt(CX, 200, '#7fe8ff'); word('BLOCKED', CX, 120);
+    await sl; await wait(350);
+    await svSay('Whoa there, kid. That is enough!');
+    await svSay('Sorry, pal. This ending is getting a rewrite.');
+    // Gaster Blaster nhắm thẳng vào màn hình
+    const fx = $('sbFx'), bl = document.createElement('img'); bl.className = 'sbBl'; bl.src = A('blaster.png'); bl.style.left = (CX - 55) + 'px'; bl.style.top = '120px'; bl.style.transform = 'scale(0)'; fx.appendChild(bl);
+    SFX('alarm', 1.2, .4);
+    await bl.animate([{ transform: 'scale(0) rotate(0deg)' }, { transform: 'scale(3.4) rotate(0deg)' }], { duration: 600, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    await wait(350); SFX('blast', 1, .9); shake(900, 16);
+    $('sbFlash').animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 1 }], { duration: 1500, fill: 'forwards' });
+    await wait(1700); bl.remove(); R.api.musicStop(2.2);
+    $('sbSans').style.opacity = '0'; $('sbSv').style.display = 'none'; $('sbBub').style.display = 'none';
+    const e = $('sbBlack'); e.style.transition = 'none'; e.style.opacity = '1'; $('sbFlash').getAnimations().forEach((a) => a.cancel()); $('sbFlash').style.opacity = '0';
+    await wait(1200); await caption('...and the story was rewritten.', 1400); await wait(300);
+  }
+  async function endMercy() {
+    await svWalk(-130, 450, 1700);
+    await svSay('Huh. You spared him?'); await svSay('Nobody ever does that...');
+    await svSay('Hold still, Sans. Let me patch you up.');
+    // ánh sáng bao lấy Sans, đổi sang dáng Sans hiền ở màn chọn minigame
+    const f = $('sbSansF'); f.src = A('sans-shrug.png'); f.style.display = 'block';
+    ringAt(CX, 210, '#7fe8ff'); SFX('hit', 1, .4); flash(.5, 700); await wait(260);
+    $('sbSans').style.transition = 'opacity 1.1s'; $('sbSans').style.opacity = '0'; f.style.opacity = '1';
+    await wait(1400);
+    await bubble('heh. thanks, kid. ...and you too, pal.', { hold: 1500 });
+    R.api.musicStop(3);
+    const e = $('sbBlack'); e.style.transition = 'opacity 2.4s'; e.style.opacity = '1';
+    await wait(2800); await caption('Even Sans deserves a happy ending.', 1500); await wait(300);
   }
   async function lastChance() {                             // màn đen: Sans nói "last chance"
     showHud(false); R.api.musicStop(1.2); $('sbBlack').style.opacity = '1'; await wait(1400);
@@ -797,8 +870,7 @@
       await wait(400);
       return { outcome: 'lose', candy: 0 };
     }
-    R.api.musicStop(1.5); showHud(false); await wait(700);
-    await caption('... you... really did it.', 1000);
+    showHud(false);
     return { outcome: 'win', candy: 1 };
   }
 
