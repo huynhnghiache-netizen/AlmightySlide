@@ -127,6 +127,13 @@
   @keyframes sbChIn { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
   #sbChoice .f { color: #ff8a2a; border-color: #ff8a2a; } #sbChoice .m { color: #ffe94a; border-color: #ffe94a; }
   #sbChoice .f:hover { background: #ff8a2a; color: #000; } #sbChoice .m:hover { background: #ffe94a; color: #000; }
+  #sbTm { position: absolute; left: 150px; right: 150px; top: 458px; height: 34px; display: none; z-index: 7; }
+  #sbTm i { position: absolute; left: 0; bottom: 0; width: 100%; height: 12px; background: #ff7a3a; transform-origin: 0 50%; box-shadow: 0 0 12px rgba(255,122,58,.7); }
+  #sbTm span { position: absolute; left: 0; top: 0; font: 11px 'Press Start 2P', monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
+  #sbTm.open i { background: #5dff7a; box-shadow: 0 0 14px rgba(93,255,122,.9); animation: sbTmB .35s steps(2) infinite; } #sbTm.open span { color: #5dff7a; }
+  @keyframes sbTmB { 50% { opacity: .55 } }
+  #sbOpts.tlock .sbOpt { opacity: .4; filter: grayscale(.7); cursor: not-allowed; }
+  #sbGas.on { z-index: 2; }
   #sbEnd { position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; transition: opacity .9s; }
   .shard { position: absolute; width: 9px; height: 9px; background: #ff1a1a; z-index: 7; pointer-events: none; }
   #stage.sboss { --bg1: #000; --bg2: #000; --line: #8a93b8; --acc: #cfd8ff; background: #000 !important; }
@@ -162,6 +169,7 @@
       '<div id="sbIt">' +
       '<button class="sbItem" id="sbShield" type="button">' + SHIELD_SVG + '<span><b>[1] SHIELD</b>+3 HP</span></button>' +
       '<button class="sbItem" id="sbHint" type="button">' + HINT_SVG + '<span><b>[2] HINT</b>-HALF WRONG</span></button></div>' +
+      '<div id="sbTm"><i></i><span></span></div>' +
       '<div id="sbPanel"><div id="sbQ"></div><div id="sbOpts"></div><div id="sbSay"></div></div>' +
       '<div id="sbMys"><div class="av">?</div><span class="who">?</span><div class="tx"></div></div>' +
       '<div id="sbFx"></div><div id="sbRed"></div><div id="sbFlash"></div><div id="sbEnd"></div>';
@@ -370,14 +378,14 @@
   function waitChoice() {
     return new Promise((res) => {
       const btns = [...document.querySelectorAll('#sbOpts .sbOpt')];
-      const done = (b) => { if (R.busy || b.classList.contains('gone')) return; R.busy = true; document.removeEventListener('keydown', kd, true); btns.forEach((x) => x.classList.add('lock')); res(b); };
+      const done = (b) => { if (R.busy || R.locked || b.classList.contains('gone')) return; R.busy = true; document.removeEventListener('keydown', kd, true); btns.forEach((x) => x.classList.add('lock')); res(b); };
       const kd = (e) => {
         if (R.busy || e.repeat) return;
         const k = e.key.toUpperCase(), i = 'ABCDEFGH'.indexOf(k);
         if (k.length === 1 && i >= 0 && i < btns.length) { done(btns[i]); e.stopPropagation(); }
         else if (k === '1') { useShield(); e.stopPropagation(); } else if (k === '2') { useHint(); e.stopPropagation(); }
       };
-      document.addEventListener('keydown', kd, true); R.kd = kd;
+      document.addEventListener('keydown', kd, true); R.kd = kd; R.wcCancel = () => document.removeEventListener('keydown', kd, true);
       btns.forEach((b) => b.addEventListener('click', () => done(b)));
     });
   }
@@ -720,12 +728,80 @@
     const w = $('sbWrap'), t0 = performance.now();
     (function f(now) { if (!R) return; const e = now - t0; if (e > ms) { w.style.transform = ''; w.style.filter = ''; return; } w.style.transform = 'translate(' + (rnd(30) - 15) + 'px,' + (rnd(8) - 4) + 'px) skewX(' + (rnd(10) - 5) + 'deg)'; w.style.filter = Math.random() < .5 ? 'hue-rotate(' + rnd(360) + 'deg) contrast(1.4)' : ''; R.graf = requestAnimationFrame(f); })(t0);
   }
+  // ---------- câu hỏi khó cho phase 3: nhiều dạng, chỉ + - x / trên số nguyên dương ----------
+  const rr = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function hardQ() {
+    const k = rr(0, 5); let text, ans, mis = [];
+    if (k === 0) { const a = rr(13, 29), b = rr(6, 19), c = rr(11, 29), d = rr(4, 12); ans = a * b + c * d; text = a + ' x ' + b + ' + ' + c + ' x ' + d + ' = ?'; mis = [a * b + c + d, a * b - c * d, (a + c) * (b + d), a * (b + c) * d]; }
+    else if (k === 1) { const a = rr(25, 70), b = rr(15, 60), c = rr(6, 15), d = rr(30, 200); ans = (a + b) * c - d; text = '(' + a + ' + ' + b + ') x ' + c + ' - ' + d + ' = ?'; mis = [a + b * c - d, (a + b) * c + d, a + b + c * d, (a + b) * (c - d > 0 ? c - d : c)]; }
+    else if (k === 2) { const d = rr(3, 9), kk = rr(6, 25), c = d * kk, a = rr(14, 39), b = rr(7, 18); ans = a * b - kk; text = a + ' x ' + b + ' - ' + c + ' / ' + d + ' = ?'; mis = [(a * b - c) / d, a * b - c, a * b + kk, a * b - d]; }
+    else if (k === 3) { const y = rr(4, 12), kk = rr(9, 30), x = y * kk, z = rr(8, 25), w = rr(5, 14); ans = kk + z * w; text = x + ' / ' + y + ' + ' + z + ' x ' + w + ' = ?'; mis = [(x / y + z) * w, x / (y + z * w), x / y * z + w, kk + z + w]; }
+    else if (k === 4) { const a = rr(6, 14), b = rr(7, 16), c = rr(5, 12), d = rr(40, 300); ans = a * b * c + d; text = a + ' x ' + b + ' x ' + c + ' + ' + d + ' = ?'; mis = [a * b + c * d, a * (b * c + d), a * b * c - d, a * b * (c + d)]; }
+    else { const N = rr(14, 60), m = rr(6, 17), n = rr(20, 130), T = N * m + n; ans = N; text = 'A number x ' + m + ' + ' + n + ' = ' + T + '. The number?'; mis = [T / m - n, T - n - m, N + 10, N - 1, N + 1]; }
+    const seen = new Set([ans]), wrong = [];
+    const add = (v) => { v = Math.round(v); if (v > 0 && Number.isFinite(v) && !seen.has(v)) { seen.add(v); wrong.push(String(v)); } };
+    R.api.shuffle(mis.slice()).forEach(add);
+    [1, -1, 10, -10, 2, -2, 5, -5, 100, -100, 20, -20, 11, -11].forEach((d) => { if (wrong.length < 7) add(ans + d); });
+    return { q: text, a: String(ans), x: wrong };
+  }
+  // hỏi có đồng hồ: đáp án bị khóa cho tới khi còn <= lock giây; hết giờ thì tính là sai. trả về 'ok' hoặc 'lose'
+  async function askTimed(cfg) {
+    for (;;) {
+      const q = hardQ(); R.busy = false; R.ready = false; showPanel(q);
+      const secs = typeof cfg.secs === 'function' ? cfg.secs() : cfg.secs, lock = cfg.lock || 5;
+      const tm = $('sbTm'), bar = tm.querySelector('i'), lab = tm.querySelector('span'), opts = $('sbOpts');
+      tm.style.display = 'block'; tm.classList.remove('open'); opts.classList.add('tlock'); R.locked = true; bar.style.transform = 'scaleX(1)';
+      await wait(320); R.ready = true; const t0 = performance.now(); let opened = false;
+      const tick = setInterval(() => {
+        const left = Math.max(0, secs - (performance.now() - t0) / 1000);
+        bar.style.transform = 'scaleX(' + (left / secs) + ')';
+        if (left <= lock && !opened) { opened = true; R.locked = false; opts.classList.remove('tlock'); tm.classList.add('open'); SFX('alarm', 1.6, .35); }
+        lab.textContent = opened ? 'ANSWER NOW!  ' + left.toFixed(1) + 's' : 'TIME ' + Math.ceil(left) + 's   - answers unlock in the last ' + lock + 's';
+      }, 100);
+      const to = new Promise((res) => { R.toT = setTimeout(() => res('timeout'), secs * 1000); });
+      const got = await Promise.race([waitChoice(), to]);
+      clearInterval(tick); clearTimeout(R.toT); R.locked = false; opts.classList.remove('tlock'); tm.style.display = 'none'; R.api.chk(R.t); R.ready = false;
+      const btns = [...document.querySelectorAll('#sbOpts .sbOpt')];
+      if (got !== 'timeout' && got._ok) { got.classList.add('good'); R.api.sfxX(R.api.snd('ok')); await wait(450); await hidePanel(); return 'ok'; }
+      if (got === 'timeout') { R.busy = true; try { R.wcCancel && R.wcCancel(); } catch (e) {} btns.forEach((b) => b.classList.add('lock')); } else got.classList.add('bad');
+      R.api.sfxX(R.api.snd('nuh')); btns.forEach((b) => { if (b._ok) b.classList.add('good'); });
+      const sy = $('sbSay'); sy.textContent = (got === 'timeout' ? 'Time is up! ' : '') + 'Correct answer: ' + q.a; sy.style.display = 'block';
+      await wait(1100); await hidePanel(); await attack();
+      if (R.hp <= 0) return 'lose';
+    }
+  }
+  // ---------- phase 3: 4 câu (thường, Gaster, khó, khó cuối), câu cuối hết giờ đúng mốc nhạc ----------
+  const G_CUE = 107.2, END_CUE = 199;                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
+  const musT = () => (R.music ? R.music.currentTime : -1);
+  const budget = () => { const m = musT(); return m < 0 ? 80 : END_CUE - m; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  async function gasterQ() {
+    if (musT() >= 0 && musT() < G_CUE - 1) {                 // người chơi nhanh: chờ nhạc lên cao trào rồi Gaster mới hiện (tối đa 25 s)
+      await bubble('...heh. you feel that?', { hold: 900 });
+      let w = 0; while (musT() >= 0 && musT() < G_CUE && w < 25000) { await wait(200); w += 200; }
+    }
+    const g = $('sbGas'); g.style.left = '545px'; g.style.top = '-30px'; g.style.width = '230px'; g.style.filter = 'brightness(.35)'; g.classList.add('on');
+    g.animate([{ opacity: 0 }, { opacity: .6 }], { duration: 1400, fill: 'forwards' }); SFX('gtalk', 1, .6); shake(500, 5);
+    await wait(1200);
+    await bubble('THIS... IS MY GAME NOW. SOLVE IT.', { g: 1, hold: 700 });
+    if (await askTimed({ secs: 30 }) === 'lose') return 'lose';
+    // đúng: chém trúng Gaster, Gaster biến mất
+    await slashOnSans({ y: 110, scale: 1.1, ms: 650 }); SFX('gvan', 1, .8); flash(.5, 500);
+    await g.animate([{ opacity: .6, transform: 'translateX(0)' }, { opacity: .8, transform: 'translateX(-9px)', offset: .2 }, { opacity: .3, transform: 'translateX(11px)', offset: .5 }, { opacity: 0, transform: 'translateX(0)' }], { duration: 1100, fill: 'forwards' }).finished.catch(() => {});
+    g.classList.remove('on'); await wait(300);
+    return 'ok';
+  }
   async function phase3() {
     // phần mở đầu (Sans tan biến, Gaster, chớp trắng, thoại) đã chạy trong transition23()
     showHud(true);
     if (await askUntilRight() === 'lose') return 'lose';
     await dodge(); await bubble('Hmph.', { g: 1, hold: 400 });
-    if (await askUntilRight() === 'lose') return 'lose';
+    if (await gasterQ() === 'lose') return 'lose';
+    await bubble('...heh. you got him, huh.', { hold: 600 });
+    if (await askTimed({ secs: () => clamp(budget() - 40, 20, 45) }) === 'lose') return 'lose';
+    await slashOnSans({ ms: 1000 }); hurtSans(35); await wait(300); await bubble('...gh. not bad, kid.', { hold: 500 });
+    let said = false; while (budget() > 58 && musT() >= 0) { if (!said) { said = true; await bubble('heh. think you can keep up?', { hold: 900 }); } await wait(400); }   // chưa tới lúc: chờ nhạc
+    if (await askTimed({ secs: () => clamp(budget() - 2, 14, 55) }) === 'lose') return 'lose';
     return await finale();
   }
   // ---------- cảnh kết: chém xong, màn hình trắng, chỉ còn Sans và hai nút FIGHT / MERCY ----------
@@ -859,7 +935,8 @@
     await setClip('p1_idle', { loop: true }); await api.fadeIn(500); api.chk(R.t);
     await talk('q', 'That is SANS. And this time, he is not holding back.');
     await talk('q', 'You have 15 HP. Answer his questions: a right answer attacks him, but a wrong answer lets a GASTER BLASTER hit your heart.');
-    await talk('q', 'He has 3 phases, and every phase needs 2 right answers. The more he is hurt, the more answers you have to choose from!');
+    await talk('q', 'He has 3 phases. Phases 1 and 2 need 2 right answers each, and the last phase needs 4. The more he is hurt, the more answers you have to choose from!');
+    await talk('q', 'In the last phase the questions get HARD and the clock is ticking. Answers only unlock in the last 5 seconds of each countdown, and time running out counts as a wrong answer!');
     await talk('q', 'The SHIELD gives you +3 HP, and the HINT removes half of the wrong answers. Each one can only be used once.');
     await talk('q', 'Win and you get 1 candy. Lose, and there is no second try. Candy only shows up when the fight ends. Good luck!');
     let r = await phase1(); if (r === 'ok') r = await phase2(); if (r === 'ok') r = await phase3(); /* phase 4 đã bỏ: cảnh kết (video part_15) sẽ làm sau, tạm thời thắng phase 3 là nhận kẹo */
