@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261231a';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20261231b';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -30,6 +30,8 @@
     p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // vòng lặp dự phòng, mắt đen cố định (225 khung, nối vòng đã chọn cho khớp dáng)
     p3_idleA: { f: 'sb-p3_idleA.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },    // vòng lặp dự phòng, mắt vẫn nháy (162 khung)
     p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
+    end1: { f: 'sb-end1.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },            // part_15 (4,0-28,1 s): Sans đứng một mình, một vết chém, đổi dáng ở 8,3 / 16,7 / 25 s
+    end2: { f: 'sb-end2.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },            // part_15 (28,1-38,6 s): nhát chém thứ hai thành chữ X đúng 28,2 s
     p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
     p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
   };
@@ -71,6 +73,11 @@
   @keyframes sbWord { 0% { opacity: 0; margin-top: 14px } 12% { opacity: 1; margin-top: 0 } 80% { opacity: 1 } 100% { opacity: 0; margin-top: -26px } }
   .sbBeam { position: absolute; background: #fff; box-shadow: 0 0 22px 8px #fff, 0 0 60px 18px rgba(160,210,255,.8); }
   .sbBl { position: absolute; width: 110px; height: 150px; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(255,255,255,.6)); }
+  .sbBone { position: absolute; width: 12px; background: #fff; filter: drop-shadow(0 0 5px rgba(255,255,255,.75)); }
+  .sbBone::before, .sbBone::after { content: ''; position: absolute; left: -4px; width: 20px; height: 9px; background: #fff; clip-path: polygon(0 100%, 0 40%, 25% 0, 45% 40%, 55% 40%, 75% 0, 100% 40%, 100% 100%); }
+  .sbBone::before { top: -9px; } .sbBone::after { bottom: -9px; transform: scaleY(-1); }
+  .sbHand { position: absolute; width: 69px; height: 103px; image-rendering: pixelated; filter: drop-shadow(0 0 8px rgba(255,255,255,.5)); }
+  .sbOrb { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 4px rgba(255,255,255,.8); }
   #sbFlash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 9; }
   #sbRed { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 8; box-shadow: inset 0 0 160px 50px rgba(255,0,20,.75); }
   #sbBlack { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 5; transition: opacity .8s; }
@@ -183,7 +190,7 @@
     const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4']);
     warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     try { fetch(A('sfx-p23.mp3')); fetch(A('music-sb-p3.mp3')); } catch (e) {}
-    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
+    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png', 'hand_l.png', 'hand_r.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
     return warmP;
   }
   async function loadSounds(api) {
@@ -304,10 +311,81 @@
     [['L', 0], ['T', 260], ['R', 520], ['B', 780]],
     [['L', 0], ['T', 160], ['R', 320], ['B', 480], ['L', 640]]
   ];
-  async function attack() {
-    const ph = R.ph, list = BLS[ph], fx = $('sbFx'), done = [];
+  // ---------- thư viện đòn (mẫu lấy từ part_09–14 của video): xương, chùm tia chéo, rào xương + 3 blaster, tay Gaster ----------
+  const BX0 = HX - 128, BX1 = HX + 128, BY0 = HY - 50, BY1 = HY + 54;     // lòng khung tim
+  const ATK_POOL = [['blast', 'bones'], ['blast', 'bones', 'cross'], ['cross', 'fence', 'bones', 'blast'], ['cross', 'fence', 'bones', 'blast']];
+  function pickAtk(ph) { const p = ATK_POOL[ph] || ATK_POOL[0]; R.atkN = (R.atkN || 0) + 1; return p[(R.atkN - 1) % p.length]; }
+  const zz = (ms) => new Promise((r) => setTimeout(r, ms));
+  function heartBlue(on) {                                   // tim xanh: bị hút xuống đáy khung như đòn trọng lực trong video
+    const h = $('sbHeart'), c = h.querySelector('canvas');
+    c.style.filter = on ? 'hue-rotate(235deg)' : ''; h.style.filter = on ? 'drop-shadow(0 0 8px rgba(40,90,255,.9))' : '';
+    h.style.transition = on ? 'translate .17s ease-in' : 'translate .3s'; h.style.translate = on ? '0 36px' : '0 0';
+  }
+  async function fire(o) {                                   // Gaster Blaster tại (x,y), quay deg độ (0 = bắn xuống), bắn sau delay + charge ms
+    const fx = $('sbFx'), sc = o.scale || 1, bw = o.bw || 68, rad = o.deg * Math.PI / 180, dx = -Math.sin(rad), dy = Math.cos(rad);
+    const bl = document.createElement('img'); bl.className = 'sbBl'; bl.src = A('blaster.png'); const base = 'rotate(' + o.deg + 'deg)';
+    bl.style.left = (o.x - 55) + 'px'; bl.style.top = (o.y - 75) + 'px'; bl.style.transform = base + ' scale(0)';
+    await zz(o.delay || 0); if (!R) return;
+    fx.appendChild(bl);
+    bl.animate([{ transform: base + ' scale(0)' }, { transform: base + ' scale(' + (1.15 * sc) + ')', offset: .6 }, { transform: base + ' scale(' + sc + ')' }], { duration: 380, easing: 'steps(6)', fill: 'forwards' });
+    SFX('blast', 1, .6);
+    await zz(o.charge || 560); if (!R) return;
+    const mx = o.x + dx * 75 * sc, my = o.y + dy * 75 * sc, bm = document.createElement('div'), bt = o.beam || 620;
+    bm.className = 'sbBeam'; bm.style.cssText = 'left:' + (mx - bw / 2) + 'px;top:' + my + 'px;width:' + bw + 'px;height:' + (o.len || 1800) + 'px;transform-origin:50% 0';
+    fx.appendChild(bm); const T = (k) => 'rotate(' + o.deg + 'deg) scaleX(' + k + ')';
+    bm.animate([{ transform: T(0), opacity: 1 }, { transform: T(1.25), opacity: 1, offset: .15 }, { transform: T(1), opacity: 1, offset: .6 }, { transform: T(0), opacity: 0 }], { duration: bt, easing: 'ease-out' }).onfinish = () => bm.remove();
+    bl.animate([{ transform: base + ' scale(' + sc + ')' }, { transform: base + ' scale(' + (sc * 1.1) + ')', offset: .2 }, { transform: base + ' scale(0)' }], { duration: bt + 20, delay: 80, easing: 'ease-in', fill: 'forwards' }).onfinish = () => bl.remove();
+    await zz(bt);
+  }
+  const aimDeg = (x, y, tx, ty) => Math.atan2(-(tx - x), ty - y) * 180 / Math.PI;
+  function boneBox() { const b = document.createElement('div'); b.style.cssText = 'position:absolute;left:' + BX0 + 'px;top:' + BY0 + 'px;width:' + (BX1 - BX0) + 'px;height:' + (BY1 - BY0) + 'px;overflow:hidden'; $('sbFx').appendChild(b); return b; }
+  function boneAt(box, x, h, top, delay, hold) {             // xương trồi lên từ đáy (hoặc thả từ trần), giữ rồi thụt vào
+    const d = document.createElement('div'); d.className = 'sbBone'; d.style.left = (x - BX0 - 6) + 'px'; d.style.height = h + 'px'; d.style[top ? 'top' : 'bottom'] = '0'; box.appendChild(d);
+    const o = (top ? -1 : 1) * (h + 14), a = 'translateY(' + o + 'px)';
+    d.style.transform = a;
+    d.animate([{ transform: a }, { transform: 'translateY(0)' }, { transform: 'translateY(0)', offset: .75 }, { transform: a }], { duration: 130 + hold + 170, delay, easing: 'steps(3)', fill: 'forwards' }).onfinish = () => d.remove();
+    return d;
+  }
+  const ATKS = {
+    async bones() {                                          // đòn xương của Sans: tim xanh bị ép xuống, sóng xương quét từ trái sang phải rồi xương thả từ trần
+      heartBlue(true); const box = boneBox(), n = 9, step = (BX1 - BX0) / n; SFX('alarm', 1.8, .25);
+      for (let i = 0; i < n; i++) { boneAt(box, BX0 + step * (i + .5), i === 4 ? 62 : 30 + rr(0, 26), false, i * 70, 380); if (i % 3 === 1) setTimeout(() => SFX('hit', 1.7, .22), i * 70); }
+      for (let i = 0; i < 7; i++) boneAt(box, BX0 + (BX1 - BX0) / 7 * (i + .5), 18 + rr(0, 22), true, 650 + i * 60, 260);
+      setTimeout(() => box.remove(), 2100);
+      await zz(720);
+    },
+    async cross(o) {                                         // chùm tia chéo từ bốn góc (o.miss: lướt quanh tim, không trúng)
+      o = o || {}; const P = [[-440, -250, -1], [440, -250, 1], [-440, 230, -1], [440, 230, 1]], d = o.miss ? 118 : 0;
+      P.forEach(([dx, dy, sg], i) => { const x = HX + dx, y = HY + dy, tx = HX + sg * d, ty = HY + (dy < 0 ? -1 : 1) * (o.miss ? 36 : 0); fire({ x, y, deg: aimDeg(x, y, tx, ty), delay: i * 140, charge: 520, beam: 620 }); });
+      if (!o.miss) { fire({ x: HX, y: 120, deg: 0, delay: 600, charge: 460 }); await zz(600 + 460 + 80); } else await zz(420 + 520 + 80);
+    },
+    async fence() {                                          // ba Gaster Blaster trên đầu, tia dọc thẳng xuống, rào xương treo từ trần như hàm răng
+      const box = boneBox(), n = 15; SFX('alarm', 1.3, .3);
+      for (let i = 0; i < n; i++) boneAt(box, BX0 + (BX1 - BX0) / n * (i + .5), 20 + Math.round(34 * Math.sin(Math.PI * i / (n - 1))), true, i * 35, 880);
+      setTimeout(() => box.remove(), 2200);
+      [-210, 0, 210].forEach((dx) => fire({ x: HX + dx, y: 120, deg: 0, scale: 1.45, bw: 96, delay: 0, charge: 760, beam: 700 }));
+      await zz(760 + 120);
+    },
+    async gaster() {                                         // đòn riêng của Gaster: hai bàn tay hai bên khung bắn đạn trắng, rồi tia dọc từ trên xuống
+      const fx = $('sbFx'), hy = HY - 52, mk = (src, x) => { const h = document.createElement('img'); h.className = 'sbHand'; h.src = A(src); h.style.left = x + 'px'; h.style.top = hy + 'px'; h.style.opacity = '0'; fx.appendChild(h); return h; };
+      const L = mk('hand_l.png', HX - 235), Rh = mk('hand_r.png', HX + 166);
+      L.animate([{ transform: 'translateX(-80px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+      Rh.animate([{ transform: 'translateX(80px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+      SFX('gtalk', 1.3, .45); await zz(520);
+      [[HX - 200, -1], [HX + 200, 1]].forEach(([sx], k) => { for (let i = 0; i < 3; i++) setTimeout(() => {
+        if (!R) return; const o = document.createElement('div'); o.className = 'sbOrb'; const y0 = HY - 6 + (i - 1) * 16; o.style.left = (sx - 7) + 'px'; o.style.top = (y0 - 7) + 'px'; fx.appendChild(o); SFX('hit', 2, .18);
+        o.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(' + (HX - sx) + 'px,' + (HY - y0) + 'px)' }], { duration: 420, easing: 'linear', fill: 'forwards' }).onfinish = () => o.remove();
+      }, i * 150); });
+      fire({ x: HX, y: 100, deg: 0, scale: 1.9, bw: 120, delay: 760, charge: 520, beam: 700 });
+      setTimeout(() => { [L, Rh].forEach((h) => h.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => h.remove()); }, 2000);
+      await zz(760 + 520 + 60);
+    }
+  };
+  async function attack(kind) {
+    const ph = R.ph, fx = $('sbFx'), done = []; kind = kind || pickAtk(ph); const list = kind === 'blast' ? BLS[ph] : [];
     SFX('alarm', 1.4, .45);
     $('sbBox').style.borderColor = '#ff4455'; $('sbBox').style.boxShadow = '0 0 28px rgba(255,60,80,.7)';
+    if (kind !== 'blast') await ATKS[kind]();
     list.forEach(([dir, dl], idx) => done.push((async () => {
       await R.api.sleep(dl); if (!R) return;
       const bl = document.createElement('img'); bl.className = 'sbBl'; bl.src = A('blaster.png');
@@ -328,12 +406,12 @@
       bm.animate([{ transform: kf(0), opacity: 1 }, { transform: kf(1.25), opacity: 1, offset: .15 }, { transform: kf(1), opacity: 1, offset: .6 }, { transform: kf(0), opacity: 0 }], { duration: 620, easing: 'ease-out' }).onfinish = () => bm.remove();
       bl.animate([{ transform: 'rotate(' + rot + 'deg) scale(1) translate(0,0)' }, { transform: 'rotate(' + rot + 'deg) scale(1.1) translate(0,-8px)' }, { transform: 'rotate(' + rot + 'deg) scale(0)' }], { duration: 640, delay: 80, easing: 'ease-in', fill: 'forwards' }).onfinish = () => bl.remove();
     })()));
-    await R.api.sleep(Math.max(...list.map((x) => x[1])) + 760); R.api.chk(R.t);
+    if (list.length) await R.api.sleep(Math.max(...list.map((x) => x[1])) + 760); R.api.chk(R.t);
     // trúng tim
     const dmg = DMG[ph]; R.hp -= dmg; drawHp(); heartHit(); SFX('dmg'); SFX('hit', 1, .6); shake(420, 10);
     $('sbRed').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560 }); flash(.35, 220);
     floatText('-' + dmg, HX, HY - 54, '#ff4455', 28);
-    await Promise.all(done); await wait(450);
+    await Promise.all(done); await wait(450); heartBlue(false);
     $('sbBox').style.borderColor = '#fff'; $('sbBox').style.boxShadow = '';
   }
 
@@ -766,12 +844,12 @@
       if (got === 'timeout') { R.busy = true; try { R.wcCancel && R.wcCancel(); } catch (e) {} btns.forEach((b) => b.classList.add('lock')); } else got.classList.add('bad');
       R.api.sfxX(R.api.snd('nuh')); btns.forEach((b) => { if (b._ok) b.classList.add('good'); });
       const sy = $('sbSay'); sy.textContent = (got === 'timeout' ? 'Time is up! ' : '') + 'Correct answer: ' + q.a; sy.style.display = 'block';
-      await wait(1100); await hidePanel(); await attack();
+      await wait(1100); await hidePanel(); await attack(cfg.atk);
       if (R.hp <= 0) return 'lose';
     }
   }
   // ---------- phase 3: 4 câu (thường, Gaster, khó, khó cuối), câu cuối hết giờ đúng mốc nhạc ----------
-  const G_CUE = 107.2, END_CUE = 199;                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
+  const G_CUE = 107.2, END_CUE = 186, BAR_AT = 188.415, ALONE_AT = 192.415, BTN_AT = 210.4, X_AT = 216.45;   // mốc nhạc phase 3 (đối chiếu part_15: giây 0 của part_15 = 188,415 s của nhạc)                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
   const musT = () => (R.music ? R.music.currentTime : -1);
   const budget = () => { const m = musT(); return m < 0 ? 80 : END_CUE - m; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -784,7 +862,7 @@
     g.animate([{ opacity: 0 }, { opacity: .6 }], { duration: 1400, fill: 'forwards' }); SFX('gtalk', 1, .6); shake(500, 5);
     await wait(1200);
     await bubble('THIS... IS MY GAME NOW. SOLVE IT.', { g: 1, hold: 700 });
-    if (await askTimed({ secs: 30 }) === 'lose') return 'lose';
+    if (await askTimed({ secs: 30, atk: 'gaster' }) === 'lose') return 'lose';
     // đúng: chém trúng Gaster, Gaster biến mất
     await slashOnSans({ y: 110, scale: 1.1, ms: 650 }); SFX('gvan', 1, .8); flash(.5, 500);
     await g.animate([{ opacity: .6, transform: 'translateX(0)' }, { opacity: .8, transform: 'translateX(-9px)', offset: .2 }, { opacity: .3, transform: 'translateX(11px)', offset: .5 }, { opacity: 0, transform: 'translateX(0)' }], { duration: 1100, fill: 'forwards' }).finished.catch(() => {});
@@ -824,20 +902,36 @@
       $('sbFight').onclick = () => pick('fight'); $('sbMercy').onclick = () => pick('mercy');
     });
   }
+  const atMus = async (t) => { while (musT() >= 0 && musT() < t) await wait(50); };
   async function finale() {
-    // câu cuối đúng: chém trúng, rồi trắng xoá màn hình, chỉ còn Sans
-    await hidePanel(); showHud(false);
+    // trình tự đúng part_15: loạt Gaster Blaster cuối -> trắng xoá -> Sans đứng một mình (nhạc chạy tới hết, không lặp)
+    await hidePanel(); R.noLoop = true;
     await slashOnSans({ ms: 700 }); hurtSans(10); await wait(250);
-    const fl = $('sbFlash'); fl.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 1500 });
-    await wait(650); $('sbBox').style.visibility = 'hidden'; $('sbHeart').style.visibility = 'hidden'; shake(300, 6);
-    await wait(900);
-    R.noLoop = true;                                        // nhạc chạy tới hết, không lặp lại
+    await bubble('...heh. you really got me, huh.', { hold: 500 });
+    await atMus(BAR_AT);                                    // giây 0 của part_15
+    SFX('alarm', 1.4, .45); $('sbBox').style.borderColor = '#ff4455';
+    const bar = ATKS.cross({ miss: true });                 // loạt blaster chéo lướt qua tim (không mất máu)
+    await wait(1400);
+    $('sbFlash').animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 2700 });   // trắng từ 1,5 s tới 3,9 s như video
+    await bar; await wait(750);
+    $('sbBox').style.visibility = 'hidden'; $('sbHeart').style.visibility = 'hidden'; showHud(false); shake(300, 6);
+    const v = await setClip('end1', { hold: true });        // khung đầu của cảnh Sans một mình, chờ đúng nhịp nhạc rồi chạy
+    await atMus(ALONE_AT);
+    const late = musT() >= 0 ? Math.max(0, musT() - ALONE_AT) : 0;       // tới trễ thì tua vào clip cho khớp nhạc
+    try { v.currentTime = Math.min(late, (v.duration || 24) - .05); await v.play(); } catch (e) {}
+    await atMus(BTN_AT);                                    // gần cuối đoạn yên lặng: hiện hai nút
     const ch = await askEnding();
-    if (ch === 'fight') await endFight(); else await endMercy();
+    if (ch === 'fight') {
+      if (musT() >= 0 && musT() < X_AT - .3) floatText('* You raise your weapon...', CX, 470, '#fff', 16);
+      await atMus(X_AT);                                    // nhát chém thứ hai rơi đúng nhịp nhạc (giây 28,2 của part_15)
+      await endFight();
+    } else await endMercy();
     return 'ok';
   }
   async function endFight() {
-    const sl = slashOnSans({ ms: 900 });                    // nhát chém xuống Sans...
+    await setClip('end2', { loop: false });                 // chữ X hiện ra đúng nhịp (khung 28,1 s của part_15)
+    SFX('slash'); slashOnSans({ ms: 650, mute: true }); await wait(2300);
+    const sl = slashOnSans({ ms: 900 });                    // nhát thứ ba (trong video là nhát làm Sans tan thành bụi) bị chặn lại
     await wait(330);
     svPlace(450); svFrame(3); flash(.95, 420); SFX('blk'); shake(340, 10); ringAt(CX, 200, '#7fe8ff'); word('BLOCKED', CX, 120);
     await sl; await wait(350);
@@ -855,6 +949,7 @@
     await wait(1200); await caption('...and the story was rewritten.', 1400); await wait(300);
   }
   async function endMercy() {
+    try { VID().pause(); } catch (e) {}                     // Sans đứng yên ở dáng hiện tại
     await svWalk(-130, 450, 1700);
     await svSay('Huh. You spared him?'); await svSay('Nobody ever does that...');
     await svSay('Hold still, Sans. Let me patch you up.');
@@ -895,6 +990,7 @@
   function wantDbg() { try { return /[?&]dbg\b/.test(location.search) || /[?&]dbg\b/.test(window.top.location.search); } catch (e) { try { return /[?&]dbg\b/.test(location.search); } catch (e2) { return false; } } }
   function startDbg() {
     if (!wantDbg() || !R) return;
+    window.__sbAtk = (k) => attack(k);                       // thử từng đòn: __sbAtk('bones' | 'cross' | 'fence' | 'gaster' | 'blast')
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:4px;top:4px;z-index:100000;background:rgba(0,0,0,.78);color:#0f0;font:11px/1.35 monospace;padding:5px 7px;white-space:pre;pointer-events:none;max-width:96vw';
     document.body.appendChild(el); R.dbgEl = el;
