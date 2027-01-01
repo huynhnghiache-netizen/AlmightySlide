@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20261231b';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20270101a';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -59,6 +59,8 @@
   #sbWrap { position: absolute; inset: 0; }
   #sbSans { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 2; transition: opacity .9s; mix-blend-mode: screen; }
   #sbSans video { position: absolute; image-rendering: pixelated; transition: opacity .12s; }
+  #sbGsc { position: absolute; left: 184px; top: -42px; width: 912px; height: 608px; z-index: 2; mix-blend-mode: screen; display: none; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #sbGsc video { position: absolute; left: 0; top: 0; width: 912px; height: 608px; image-rendering: pixelated; }
   #sbScene { position: absolute; left: 93px; top: 0; width: 1094px; height: 708px; z-index: 7; opacity: 0; mix-blend-mode: screen; image-rendering: pixelated; pointer-events: none; transition: opacity .25s; }
   #sbSansFx { position: absolute; left: 0; top: 0; width: 1280px; height: 460px; z-index: 3; pointer-events: none; }
   #sbDust { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
@@ -76,8 +78,6 @@
   .sbBone { position: absolute; width: 12px; background: #fff; filter: drop-shadow(0 0 5px rgba(255,255,255,.75)); }
   .sbBone::before, .sbBone::after { content: ''; position: absolute; left: -4px; width: 20px; height: 9px; background: #fff; clip-path: polygon(0 100%, 0 40%, 25% 0, 45% 40%, 55% 40%, 75% 0, 100% 40%, 100% 100%); }
   .sbBone::before { top: -9px; } .sbBone::after { bottom: -9px; transform: scaleY(-1); }
-  .sbHand { position: absolute; width: 69px; height: 103px; image-rendering: pixelated; filter: drop-shadow(0 0 8px rgba(255,255,255,.5)); }
-  .sbOrb { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 4px rgba(255,255,255,.8); }
   #sbFlash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 9; }
   #sbRed { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 8; box-shadow: inset 0 0 160px 50px rgba(255,0,20,.75); }
   #sbBlack { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 5; transition: opacity .8s; }
@@ -159,6 +159,7 @@
       '<div id="sbWrap">' +
       '<div class="sbBg" id="sbBgA"></div><div class="sbBg" id="sbBgB" style="opacity:0"></div><div id="sbBgFx"></div>' +
       '<div id="sbSans"><video id="sbVa" muted playsinline preload="auto"></video><video id="sbVb" muted playsinline preload="auto" style="opacity:0"></video></div>' +
+      '<div id="sbGsc"><video id="sbGv1" muted playsinline preload="auto"></video><video id="sbGv2" muted playsinline preload="auto" loop style="opacity:0"></video><video id="sbGv3" muted playsinline preload="auto" style="opacity:0"></video></div>' +
       '<video id="sbScene" muted playsinline preload="auto"></video>' +
       '<canvas id="sbDust" width="1280" height="460"></canvas>' +
       '<img id="sbGas" src="' + A('gaster.png') + '" alt="">' +
@@ -187,10 +188,10 @@
   // ---------- nạp trước ----------
   function warm() {
     if (warmP) return warmP;
-    const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4']);
+    const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4', 'sb-gas1.mp4', 'sb-gas2.mp4', 'sb-gas3.mp4']);
     warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     try { fetch(A('sfx-p23.mp3')); fetch(A('music-sb-p3.mp3')); } catch (e) {}
-    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png', 'hand_l.png', 'hand_r.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
+    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
     return warmP;
   }
   async function loadSounds(api) {
@@ -366,20 +367,7 @@
       [-210, 0, 210].forEach((dx) => fire({ x: HX + dx, y: 120, deg: 0, scale: 1.45, bw: 96, delay: 0, charge: 760, beam: 700 }));
       await zz(760 + 120);
     },
-    async gaster() {                                         // đòn riêng của Gaster: hai bàn tay hai bên khung bắn đạn trắng, rồi tia dọc từ trên xuống
-      const fx = $('sbFx'), hy = HY - 52, mk = (src, x) => { const h = document.createElement('img'); h.className = 'sbHand'; h.src = A(src); h.style.left = x + 'px'; h.style.top = hy + 'px'; h.style.opacity = '0'; fx.appendChild(h); return h; };
-      const L = mk('hand_l.png', HX - 235), Rh = mk('hand_r.png', HX + 166);
-      L.animate([{ transform: 'translateX(-80px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
-      Rh.animate([{ transform: 'translateX(80px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
-      SFX('gtalk', 1.3, .45); await zz(520);
-      [[HX - 200, -1], [HX + 200, 1]].forEach(([sx], k) => { for (let i = 0; i < 3; i++) setTimeout(() => {
-        if (!R) return; const o = document.createElement('div'); o.className = 'sbOrb'; const y0 = HY - 6 + (i - 1) * 16; o.style.left = (sx - 7) + 'px'; o.style.top = (y0 - 7) + 'px'; fx.appendChild(o); SFX('hit', 2, .18);
-        o.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(' + (HX - sx) + 'px,' + (HY - y0) + 'px)' }], { duration: 420, easing: 'linear', fill: 'forwards' }).onfinish = () => o.remove();
-      }, i * 150); });
-      fire({ x: HX, y: 100, deg: 0, scale: 1.9, bw: 120, delay: 760, charge: 520, beam: 700 });
-      setTimeout(() => { [L, Rh].forEach((h) => h.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = () => h.remove()); }, 2000);
-      await zz(760 + 520 + 60);
-    }
+    async gscene() { await gscBeat(); await zz(60); }                 // đòn Gaster: đợi nhịp bắn kế tiếp của cảnh video rồi mới trúng tim
   };
   async function attack(kind) {
     const ph = R.ph, fx = $('sbFx'), done = []; kind = kind || pickAtk(ph); const list = kind === 'blast' ? BLS[ph] : [];
@@ -410,7 +398,7 @@
     // trúng tim
     const dmg = DMG[ph]; R.hp -= dmg; drawHp(); heartHit(); SFX('dmg'); SFX('hit', 1, .6); shake(420, 10);
     $('sbRed').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560 }); flash(.35, 220);
-    floatText('-' + dmg, HX, HY - 54, '#ff4455', 28);
+    floatText('-' + dmg, R.hx || HX, (R.hy || HY) - 54, '#ff4455', 28);
     await Promise.all(done); await wait(450); heartBlue(false);
     $('sbBox').style.borderColor = '#fff'; $('sbBox').style.boxShadow = '';
   }
@@ -828,7 +816,7 @@
       const q = hardQ(); R.busy = false; R.ready = false; showPanel(q);
       const secs = typeof cfg.secs === 'function' ? cfg.secs() : cfg.secs, lock = cfg.lock || 5;
       const tm = $('sbTm'), bar = tm.querySelector('i'), lab = tm.querySelector('span'), opts = $('sbOpts');
-      tm.style.display = 'block'; tm.classList.remove('open'); opts.classList.add('tlock'); R.locked = true; bar.style.transform = 'scaleX(1)';
+      tm.style.display = 'block'; tm.classList.remove('open'); opts.classList.add('tlock'); R.locked = true; bar.style.transform = 'scaleX(1)'; lab.textContent = 'TIME ' + Math.ceil(secs) + 's   - answers unlock in the last ' + lock + 's';
       await wait(320); R.ready = true; const t0 = performance.now(); let opened = false;
       const tick = setInterval(() => {
         const left = Math.max(0, secs - (performance.now() - t0) / 1000);
@@ -849,37 +837,78 @@
     }
   }
   // ---------- phase 3: 4 câu (thường, Gaster, khó, khó cuối), câu cuối hết giờ đúng mốc nhạc ----------
-  const G_CUE = 107.2, END_CUE = 186, BAR_AT = 188.415, ALONE_AT = 192.415, BTN_AT = 210.4, X_AT = 216.45;   // mốc nhạc phase 3 (đối chiếu part_15: giây 0 của part_15 = 188,415 s của nhạc)                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
+  const GS_AT = 153.48, GS_END = 176.9, GP = 0.834, GON1 = 6.52, END_CUE = 186, BAR_AT = 188.415, ALONE_AT = 192.415, BTN_AT = 210.4, X_AT = 216.45;   // mốc nhạc phase 3 (đối chiếu part_15: giây 0 của part_15 = 188,415 s của nhạc)                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
   const musT = () => (R.music ? R.music.currentTime : -1);
   const budget = () => { const m = musT(); return m < 0 ? 80 : END_CUE - m; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // ---------- cảnh Gaster: cắt nguyên từ part_13/14 (Gaster sau lưng Sans, hai bàn tay cạnh khung, tia dọc cứ 0,834 s) ----------
+  // clip 1 = vào cảnh + đòn (khớp nhạc: giây 0 của clip = GS_AT), clip 2 = đoạn lặp đúng 8 nhịp, clip 3 = Gaster biến mất
+  function gscPrep() {
+    if (R.gscReady) return; R.gscReady = true;
+    ['sb-gas1.mp4', 'sb-gas2.mp4', 'sb-gas3.mp4'].forEach((n, i) => { const v = $('sbGv' + (i + 1)); v.src = blobs[n] || A(n); try { v.load(); } catch (e) {} });
+  }
+  function gscPhase() {                                      // pha tia: 0 = vừa bắn, tăng tới GP; -1 nếu chưa tới đoạn bắn
+    const g = R && R.gsc; if (!g || !g.cur) return -1;
+    const v = $(g.cur === 1 ? 'sbGv1' : 'sbGv2'), t = v.currentTime - (g.cur === 1 ? GON1 : 0);
+    return t < 0 ? -1 : ((t % GP) + GP) % GP;
+  }
+  const gscBeat = () => new Promise((res) => { if (!R || !R.gsc || !R.gsc.cur) return res(); R.gsc.wait.push(res); setTimeout(res, 2500); });
+  async function gscOff() { let n = 0; while (R && R.gsc && R.gsc.cur && n++ < 120) { const ph = gscPhase(); if (ph < 0 || (ph >= .28 && ph < .5)) return; await zz(12); } }
+  async function gscEnter() {
+    gscPrep(); const g = R.gsc = { cur: 1, ph: -1, wait: [] }, v1 = $('sbGv1'), v2 = $('sbGv2'), v3 = $('sbGv3');
+    v1.style.opacity = '1'; v2.style.opacity = '0'; v3.style.opacity = '0';
+    for (let i = 0; i < 60 && [v1, v2, v3].some((v) => v.readyState < 3); i++) await zz(50);
+    const late = musT() >= 0 ? clamp(musT() - GS_AT, 0, 20) : 0;
+    try { v1.currentTime = late; v2.currentTime = 0; v3.currentTime = 0; await v1.play(); } catch (e) {}
+    const sb = $('sbSans'); sb.style.transition = 'opacity .15s'; sb.style.opacity = '0';
+    $('sbBox').style.visibility = 'hidden'; $('sbHeart').style.visibility = 'hidden';
+    const gs = $('sbGsc'); gs.style.display = 'block'; void gs.offsetWidth; gs.style.opacity = '1';
+    R.hx = 668; R.hy = 440;                                   // vị trí tim đỏ trong clip (để hiện số sát thương)
+    g.tick = setInterval(() => {
+      if (!R || !R.gsc) return;
+      if (g.cur === 1 && (v1.ended || v1.currentTime >= (v1.duration || 99) - .05)) { v2.style.opacity = '1'; try { v2.currentTime = 0; v2.play(); } catch (e) {} g.cur = 2; g.ph = -1; }
+      const ph = gscPhase();
+      if (ph >= 0 && g.ph >= 0 && ph < g.ph - .3) { SFX('blast', 1, .4); g.wait.splice(0).forEach((f) => f()); }
+      g.ph = ph;
+    }, 16);
+  }
+  async function gscExit(quick) {
+    const g = R.gsc; if (!g) return; clearInterval(g.tick); g.cur = 0; const v1 = $('sbGv1'), v2 = $('sbGv2'), v3 = $('sbGv3');
+    g.wait.splice(0).forEach((f) => f());
+    if (!quick) { v3.style.opacity = '1'; try { v3.currentTime = 0; await v3.play(); } catch (e) {} SFX('gvan', 1, .8); }
+    [v1, v2].forEach((v) => { try { v.pause(); } catch (e) {} });
+    if (!quick) await wait(380);
+    const sb = $('sbSans'); sb.style.transition = 'opacity .3s'; sb.style.opacity = '1'; setTimeout(() => { try { sb.style.transition = ''; } catch (e) {} }, 400);
+    $('sbBox').style.visibility = ''; $('sbHeart').style.visibility = '';
+    const gs = $('sbGsc'); gs.style.opacity = '0'; await wait(300); gs.style.display = 'none'; [v3].forEach((v) => { v.style.opacity = '0'; });
+    R.gsc = null; R.gscReady = false; R.hx = R.hy = null; gscPrep();
+  }
   async function gasterQ() {
-    if (musT() >= 0 && musT() < G_CUE - 1) {                 // người chơi nhanh: chờ nhạc lên cao trào rồi Gaster mới hiện (tối đa 25 s)
-      await bubble('...heh. you feel that?', { hold: 900 });
-      let w = 0; while (musT() >= 0 && musT() < G_CUE && w < 25000) { await wait(200); w += 200; }
+    await atMus(GS_AT);                                      // cảnh Gaster bắt đầu đúng mốc nhạc của video
+    await gscEnter(); await wait(1100);
+    if (await askTimed({ secs: () => clamp(GS_END - musT(), 12, 30), lock: 5, atk: 'gscene' }) === 'lose') { await gscExit(true); return 'lose'; }
+    await gscOff();                                          // đợi tia vừa tắt (y như nhịp trong video) rồi chém trúng Gaster
+    slashOnSans({ x: 640, y: 150, scale: 1.1, ms: 650 }); await wait(260); flash(.5, 500);
+    await gscExit(); return 'ok';
+  }
+  // câu phụ: người chơi xong sớm hơn nhạc thì hỏi thêm (thay vì đứng chờ), đúng thì chém một nhát
+  async function fillUntil(cue) {
+    while (musT() >= 0 && cue - musT() > 13) {
+      if (await askTimed({ secs: () => clamp(cue - musT() - 1.5, 12, 30) }) === 'lose') return 'lose';
+      R.spHp = Math.max(22, (R.spHp || 50) - 7); await slashOnSans({ ms: 900 }); hurtSans(R.spHp); await wait(250);
     }
-    const g = $('sbGas'); g.style.left = '545px'; g.style.top = '-30px'; g.style.width = '230px'; g.style.filter = 'brightness(.35)'; g.classList.add('on');
-    g.animate([{ opacity: 0 }, { opacity: .6 }], { duration: 1400, fill: 'forwards' }); SFX('gtalk', 1, .6); shake(500, 5);
-    await wait(1200);
-    await bubble('THIS... IS MY GAME NOW. SOLVE IT.', { g: 1, hold: 700 });
-    if (await askTimed({ secs: 30, atk: 'gaster' }) === 'lose') return 'lose';
-    // đúng: chém trúng Gaster, Gaster biến mất
-    await slashOnSans({ y: 110, scale: 1.1, ms: 650 }); SFX('gvan', 1, .8); flash(.5, 500);
-    await g.animate([{ opacity: .6, transform: 'translateX(0)' }, { opacity: .8, transform: 'translateX(-9px)', offset: .2 }, { opacity: .3, transform: 'translateX(11px)', offset: .5 }, { opacity: 0, transform: 'translateX(0)' }], { duration: 1100, fill: 'forwards' }).finished.catch(() => {});
-    g.classList.remove('on'); await wait(300);
+    while (musT() >= 0 && musT() < cue) await wait(100);
     return 'ok';
   }
   async function phase3() {
-    // phần mở đầu (Sans tan biến, Gaster, chớp trắng, thoại) đã chạy trong transition23()
-    showHud(true);
+    // phần mở đầu (Sans tan biến, Gaster, chớp trắng, thoại) đã chạy trong transition23(); trong lúc đấu Sans im lặng như video
+    showHud(true); gscPrep(); R.spHp = 50;
     if (await askUntilRight() === 'lose') return 'lose';
-    await dodge(); await bubble('Hmph.', { g: 1, hold: 400 });
+    await dodge();
+    if (await fillUntil(GS_AT - 1.5) === 'lose') return 'lose';
     if (await gasterQ() === 'lose') return 'lose';
-    await bubble('...heh. you got him, huh.', { hold: 600 });
-    if (await askTimed({ secs: () => clamp(budget() - 40, 20, 45) }) === 'lose') return 'lose';
-    await slashOnSans({ ms: 1000 }); hurtSans(35); await wait(300); await bubble('...gh. not bad, kid.', { hold: 500 });
-    let said = false; while (budget() > 58 && musT() >= 0) { if (!said) { said = true; await bubble('heh. think you can keep up?', { hold: 900 }); } await wait(400); }   // chưa tới lúc: chờ nhạc
-    if (await askTimed({ secs: () => clamp(budget() - 2, 14, 55) }) === 'lose') return 'lose';
+    if (musT() < 0 || END_CUE - musT() > 5) { if (await askTimed({ secs: () => clamp(END_CUE - 2 - musT(), 8, 20), lock: 4 }) === 'lose') return 'lose'; }   // câu cuối: hết giờ đúng mốc nhạc (người chơi chậm quá, nhạc sắp tới đoạn kết thì bỏ qua để không lệch nhịp)
+    await slashOnSans({ ms: 1000 }); hurtSans(12); await wait(300);
     return await finale();
   }
   // ---------- cảnh kết: chém xong, màn hình trắng, chỉ còn Sans và hai nút FIGHT / MERCY ----------
@@ -905,9 +934,7 @@
   const atMus = async (t) => { while (musT() >= 0 && musT() < t) await wait(50); };
   async function finale() {
     // trình tự đúng part_15: loạt Gaster Blaster cuối -> trắng xoá -> Sans đứng một mình (nhạc chạy tới hết, không lặp)
-    await hidePanel(); R.noLoop = true;
-    await slashOnSans({ ms: 700 }); hurtSans(10); await wait(250);
-    await bubble('...heh. you really got me, huh.', { hold: 500 });
+    await hidePanel(); R.noLoop = true; R.spHp = 12;
     await atMus(BAR_AT);                                    // giây 0 của part_15
     SFX('alarm', 1.4, .45); $('sbBox').style.borderColor = '#ff4455';
     const bar = ATKS.cross({ miss: true });                 // loạt blaster chéo lướt qua tim (không mất máu)
@@ -990,7 +1017,7 @@
   function wantDbg() { try { return /[?&]dbg\b/.test(location.search) || /[?&]dbg\b/.test(window.top.location.search); } catch (e) { try { return /[?&]dbg\b/.test(location.search); } catch (e2) { return false; } } }
   function startDbg() {
     if (!wantDbg() || !R) return;
-    window.__sbAtk = (k) => attack(k);                       // thử từng đòn: __sbAtk('bones' | 'cross' | 'fence' | 'gaster' | 'blast')
+    window.__sbAtk = (k) => attack(k); window.__sbGsc = () => !!(R && R.gsc);                       // thử từng đòn: __sbAtk('bones' | 'cross' | 'fence' | 'gaster' | 'blast')
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:4px;top:4px;z-index:100000;background:rgba(0,0,0,.78);color:#0f0;font:11px/1.35 monospace;padding:5px 7px;white-space:pre;pointer-events:none;max-width:96vw';
     document.body.appendChild(el); R.dbgEl = el;
