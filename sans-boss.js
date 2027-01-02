@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const ASSET_V = '20270102b';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
+  const ASSET_V = '20270102c';                                 // đổi số này mỗi lần thay file trong assets để trình duyệt không dùng bản cũ
   const A = (n) => 'assets/' + n + '?v=' + ASSET_V;
   const rnd = (n) => Math.floor(Math.random() * n);
   const S = 1.25;                                           // tỉ lệ phóng clip Sans (clip gốc ~300x285)
@@ -22,18 +22,17 @@
     p1_sweat: { f: 'sb-p1_sweat.mp4', w: 206, h: 254, dy: 10.5, s: 1.4, cx: 104 },
     p1_hit: { f: 'sb-p1_hit.mp4', w: 206, h: 254, dy: 10.5, s: 1.4, cx: 104 },
     p1_sit: { f: 'sb-p1_sit.mp4', w: 206, h: 254, dy: 10.5, s: 1.4, cx: 104 },
+    p1_dodge: { f: 'sb-p1_dodge.mp4', w: 500, h: 254, dy: 10.5, s: 1.4, cx: 235 },     // part_00 97,4-99,6 s: vết chém tới, Sans lao sang trái, đứng đó rồi lao về (60 khung/s)
     p2_idle: { f: 'sb-p2_idle.mp4', w: 300, h: 268, dy: 2, s: 1.4, cx: 150 },
-    p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 263, dy: 2, s: 1.4, cx: 150 },
+    p2_block: { f: 'sb-p2_block.mp4', w: 300, h: 262, dy: 2, s: 1.4, cx: 150 },
     p2_sweat: { f: 'sb-p2_sweat.mp4', w: 300, h: 264, dy: 2, s: 1.4, cx: 150 },
     p2_end: { f: 'sb-p2_end.mp4', w: 300, h: 280, dy: 2, s: 1.4, cx: 150 },      // cắt từ video chuyển cảnh: gục xuống, ngồi thở, mờ dần
     p3_tl: { f: 'sb-p3_tl.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },          // part_10 + part_11 của video gốc, NGUYÊN các khung 29,97 fps (973 khung = 32,5 s): mở đầu, mắt nháy, đổi dáng đúng nhịp nhạc... chạy khít với nhạc phase 3 từ lúc vào đến giây 78,8 của nhạc
     p3_idle: { f: 'sb-p3_idle.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },      // vòng lặp dự phòng, mắt đen cố định (225 khung, nối vòng đã chọn cho khớp dáng)
     p3_idleA: { f: 'sb-p3_idleA.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },    // vòng lặp dự phòng, mắt vẫn nháy (162 khung)
-    p3_x: { f: 'sb-p3_x.mp4', w: 300, h: 303, dy: 6 },
     end1: { f: 'sb-end1.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },            // part_15 (4,0-28,1 s): Sans đứng một mình, một vết chém, đổi dáng ở 8,3 / 16,7 / 25 s
+    end3: { f: 'sb-end3.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },            // part_15 (38,6-40,5 s): Sans tan biến từ trên xuống
     end2: { f: 'sb-end2.mp4', w: 270, h: 254, dy: 52, s: 1.2, cx: 134 },            // part_15 (28,1-38,6 s): nhát chém thứ hai thành chữ X đúng 28,2 s
-    p4_intro: { f: 'sb-p4_intro.mp4', w: 255, h: 300, dy: 18 },
-    p4_idle: { f: 'sb-p4_idle.mp4', w: 255, h: 300, dy: 18 }
   };
   const SOUND = { sit1: 'sfx-sit1.mp3', sit2: 'sfx-sit2.mp3', talk: 'sfx-sans-talk.mp3', gtalk: 'sfx-gaster-talk.mp3', gvan: 'sfx-gaster-vanish.mp3', blast: 'sfx-blaster.mp3', slash: 'sfx-slash.mp3', dmg: 'sfx-dmg.mp3', hit: 'sfx-hit.mp3', rhit: 'sfx-realhit.mp3', blk: 'sfx-block.mp3', erro: 'sfx-erro.mp3', brk: 'sfx-asgore-break.mp3', bomb: 'sfx-bomb.mp3', alarm: 'sfx-omega-alarm.mp3' };
   const PH = [
@@ -124,16 +123,8 @@
   .sbOpt.good { border-color: #5dff7a; background: #07260d; } .sbOpt.bad { border-color: #ff4455; background: #2a060b; } .sbOpt.lock { cursor: default; } .sbOpt.gone { visibility: hidden; }
   #sbOpts.few .sbOpt { height: 42px; font-size: 20px; }
   #sbSay { position: absolute; left: 22px; right: 22px; bottom: 6px; font: 10px 'Press Start 2P', monospace; color: #ff8a8a; text-align: center; display: none; }
-  #sbSv { position: absolute; width: 180px; height: 254px; background-repeat: no-repeat; background-size: 1440px 254px; image-rendering: pixelated; z-index: 4; display: none; transform-origin: 50% 100%; filter: drop-shadow(0 0 12px rgba(120,220,255,.35)); }
-  #sbSansF { position: absolute; z-index: 3; display: none; opacity: 0; image-rendering: pixelated; height: 280px; left: 500px; top: 96px; transition: opacity 1.1s; }
   #sbRing { position: absolute; left: 0; top: 0; width: 60px; height: 60px; border-radius: 50%; z-index: 5; display: none; pointer-events: none; border: 6px solid #7fe8ff; box-shadow: 0 0 30px #7fe8ff, inset 0 0 30px #7fe8ff; }
-  #sbChoiceTx { position: absolute; left: 0; right: 0; top: 470px; text-align: center; font: 14px/1.8 'Press Start 2P', monospace; color: #fff; text-shadow: 3px 3px 0 #000; z-index: 7; display: none; }
-  #sbChoice { position: absolute; left: 0; right: 0; top: 530px; display: none; justify-content: center; gap: 110px; z-index: 7; pointer-events: none; }
-  #sbChoice button { pointer-events: auto; }
-  #sbChoice button { font: 22px 'Press Start 2P', monospace; padding: 20px 38px; background: #000; border: 6px solid; cursor: pointer; text-shadow: 2px 2px 0 #000; animation: sbChIn .5s steps(5); }
   @keyframes sbChIn { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
-  #sbChoice .f { color: #ff8a2a; border-color: #ff8a2a; } #sbChoice .m { color: #ffe94a; border-color: #ffe94a; }
-  #sbChoice .f:hover { background: #ff8a2a; color: #000; } #sbChoice .m:hover { background: #ffe94a; color: #000; }
   #sbTm { position: absolute; left: 150px; right: 150px; top: 458px; height: 34px; display: none; z-index: 7; }
   #sbTm i { position: absolute; left: 0; bottom: 0; width: 100%; height: 12px; background: #ff7a3a; transform-origin: 0 50%; box-shadow: 0 0 12px rgba(255,122,58,.7); }
   #sbTm span { position: absolute; left: 0; top: 0; font: 11px 'Press Start 2P', monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
@@ -166,17 +157,16 @@
       '<div id="sbSansFx"></div>' +
       '<video id="sbSlash" muted playsinline preload="auto"></video>' +
       '<div id="sbBox"></div><div id="sbHeart" class="beat"><canvas width="21" height="21"></canvas></div>' +
-      '<div id="sbRing"></div><img id="sbSansF" alt="">' +
-      '<div id="sbSv"></div><div id="sbChoiceTx"></div><div id="sbChoice"><button type="button" class="f" id="sbFight">FIGHT</button><button type="button" class="m" id="sbMercy">MERCY</button></div>' +
-      '<div id="sbBub" class="r"></div><div id="sbCap"></div>' +
+      '<div id="sbRing"></div>' +
+            '<div id="sbBub" class="r"></div><div id="sbCap"></div>' +
       '<div id="sbBlack"></div></div>' +
       '<div id="sbVig"></div>' +
       '<div id="sbHp"><div class="nm"><span>SANS</span><span id="sbPhase">PHASE 1 / 3</span></div><div class="bar"><i></i></div></div>' +
       '<div id="sbPl"><div class="lb"><span>CHARA</span><span>LV 19</span><span>HP</span><div class="hb"><i></i></div><span id="sbHpN">15 / 15</span></div></div>' +
-      '<div id="sbLeg">RIGHT ANSWER<br>= SANS WEAKENS<br><br>WRONG ANSWER<br>= BLASTER ON YOUR HEART<br><br>KEYS: A-H ANSWER<br>1 SHIELD, 2 HINT</div>' +
+      '<div id="sbLeg">RIGHT ANSWER<br>= SANS WEAKENS<br><br>WRONG ANSWER<br>= BLASTER ON YOUR HEART<br><br>KEYS: A-H ANSWER<br>1 HEAL, 2 HINT</div>' +
       '<div id="sbIt">' +
-      '<button class="sbItem" id="sbShield" type="button">' + SHIELD_SVG + '<span><b>[1] SHIELD</b>+3 HP</span></button>' +
-      '<button class="sbItem" id="sbHint" type="button">' + HINT_SVG + '<span><b>[2] HINT</b>-HALF WRONG</span></button></div>' +
+      '<button class="sbItem" id="sbShield" type="button">' + SHIELD_SVG + '<span><b>[1] HEAL x6</b>+1 HP EACH</span></button>' +
+      '<button class="sbItem" id="sbHint" type="button">' + HINT_SVG + '<span><b>[2] HINT x3</b>-HALF WRONG</span></button></div>' +
       '<div id="sbTm"><i></i><span></span></div>' +
       '<div id="sbPanel"><div id="sbQ"></div><div id="sbOpts"></div><div id="sbSay"></div></div>' +
       '<div id="sbMys"><div class="av">?</div><span class="who">?</span><div class="tx"></div></div>' +
@@ -191,7 +181,7 @@
     const names = Object.keys(CL).map((k) => CL[k].f).concat(['sb-slash.webm', 'sb-p23_scene.mp4', 'sb-gasin.mp4', 'sb-gasidle.mp4', 'sb-gas3.mp4', 'sb-gasatk.mp4']);
     warmP = Promise.all(names.map((n) => fetch(A(n)).then((r) => r.blob()).then((bl) => { blobs[n] = URL.createObjectURL(bl); }).catch(() => {})));
     try { fetch(A('sfx-p23.mp3')); fetch(A('music-sb-p3.mp3')); } catch (e) {}
-    ['gaster.png', 'blaster.png', 'sb-savior.png', 'sans-shrug.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
+    ['gaster.png', 'blaster.png'].forEach((n) => { const i = new Image(); i.src = A(n); });
     return warmP;
   }
   async function loadSounds(api) {
@@ -255,9 +245,10 @@
     $('sbHpN').textContent = hp + ' / ' + HP_MAX;
   }
   function updItems() {
-    $('sbShield').classList.toggle('used', R.shieldUsed); $('sbHint').classList.toggle('used', R.hintUsed);
-    $('sbShield').querySelector('span').innerHTML = R.shieldUsed ? '<b>[1] SHIELD</b>USED' : '<b>[1] SHIELD</b>+3 HP';
-    $('sbHint').querySelector('span').innerHTML = R.hintUsed ? '<b>[2] HINT</b>USED' : '<b>[2] HINT</b>-HALF WRONG';
+    const h = R.heals, n = R.hints;
+    $('sbShield').classList.toggle('used', h <= 0); $('sbHint').classList.toggle('used', n <= 0);
+    $('sbShield').querySelector('span').innerHTML = '<b>[1] HEAL x' + h + '</b>' + (h > 0 ? '+1 HP EACH' : 'NONE LEFT');
+    $('sbHint').querySelector('span').innerHTML = '<b>[2] HINT x' + n + '</b>' + (n > 0 ? '-HALF WRONG' : 'NONE LEFT');
   }
   function showHud(on) { ['sbHp', 'sbPl', 'sbIt', 'sbLeg'].forEach((id) => { $(id).style.opacity = on ? '1' : '0'; }); }
 
@@ -427,6 +418,13 @@
     ghost.animate([{ opacity: .6 }, { opacity: 0 }], { duration: 700 }).onfinish = () => ghost.remove();
     await wait(260); word('MISS', CX, 330); await wait(700);
   }
+  async function dodgeReal() {                              // né bằng animation thật (part_00 ~1:38): vết chém tới, Sans lao sang trái, đứng đó rồi lao về
+    const v = await setClip('p1_dodge', { loop: false });
+    await wait(110); SFX('slash', 1, .8); slashOnSans({ ms: 430, mute: true }).catch(() => {});
+    await wait(480); word('MISS', CX - 150, 330);
+    await ended(v); R.api.chk(R.t);
+    await setClip('p1_idle', { loop: true });
+  }
   function hurtSans(pct) {
     setSansHp(pct); const sv = VID();
     sv.animate([{ filter: 'brightness(3) saturate(.3)' }, { filter: 'none' }], { duration: 360 }); shake(380, 8);
@@ -461,12 +459,19 @@
       btns.forEach((b) => b.addEventListener('click', () => done(b)));
     });
   }
-  function useShield() { if (!R || R.shieldUsed || R.busy || !R.ready || $('sbShield').classList.contains('sbChopped')) return; R.shieldUsed = true; R.hp += 3; drawHp(); updItems(); SFX('hit', 1.4, .5); const p = stagePos($('sbPl')); floatText('+3 HP', p.x + 150, p.y + 50, '#5dff7a', 18); }
-  function useHint() {
-    if (!R || R.hintUsed || R.busy || !R.ready || $('sbHint').classList.contains('sbChopped')) return; R.hintUsed = true; updItems(); SFX('hit', 1.8, .5);
-    const bad = [...document.querySelectorAll('#sbOpts .sbOpt')].filter((b) => !b._ok), k = Math.floor(bad.length / 2);
+  function useShield() {                                    // hồi máu: 6 lần, mỗi lần +1 máu (không hồi quá máu tối đa, đầy máu thì không mất lượt)
+    if (!R || R.heals <= 0 || R.busy || !R.ready || $('sbShield').classList.contains('sbChopped')) return;
+    const p = stagePos($('sbPl'));
+    if (R.hp >= HP_MAX) { floatText('HP FULL', p.x + 150, p.y + 50, '#ffd23c', 16); return; }
+    R.heals--; R.hp = Math.min(HP_MAX, R.hp + 1); drawHp(); updItems(); SFX('hit', 1.4, .5); floatText('+1 HP', p.x + 150, p.y + 50, '#5dff7a', 18);
+  }
+  function useHint() {                                      // gợi ý: 3 lần, mỗi lần bỏ một nửa đáp án sai còn lại (không mất lượt nếu chẳng còn gì để bỏ)
+    if (!R || R.hints <= 0 || R.busy || !R.ready || $('sbHint').classList.contains('sbChopped')) return;
+    const bad = [...document.querySelectorAll('#sbOpts .sbOpt')].filter((b) => !b._ok && !b.classList.contains('gone')), k = Math.floor(bad.length / 2), p = stagePos($('sbIt'));
+    if (k < 1) { floatText('NOTHING TO REMOVE', p.x + 110, p.y + 110, '#ffd23c', 14); return; }
+    R.hints--; updItems(); SFX('hit', 1.8, .5);
     R.api.shuffle(bad).slice(0, k).forEach((b) => { b.classList.add('gone'); });
-    const p = stagePos($('sbIt')); floatText('-' + k + ' WRONG', p.x + 110, p.y + 110, '#ffd23c', 16);
+    floatText('-' + k + ' WRONG', p.x + 110, p.y + 110, '#ffd23c', 16);
   }
   // hỏi tới khi đúng; sai thì bị bắn. trả về 'ok' hoặc 'lose'
   async function askUntilRight() {
@@ -511,7 +516,7 @@
         await bubble('heh. so you finally made it.'); await bubble('...well. let\'s see what you\'ve got, kid.');
     showHud(true); R.ready = false; await wait(500);
     if (await askUntilRight() === 'lose') return 'lose';          // câu 1: Sans né
-    await dodge(); await bubble('nope.', { hold: 500 });
+    await dodgeReal(); await bubble('nope.', { hold: 500 });
     if (await askUntilRight() === 'lose') return 'lose';          // câu 2: vẫn né được
     await dodge();
     await setClip('p1_sweat', { loop: true });                   // trả lời đúng 2 câu rồi mới đổi sprite: bắt đầu mệt, đổ mồ hôi
@@ -850,7 +855,7 @@
     }
   }
   // ---------- phase 3: 4 câu (thường, Gaster, khó, khó cuối), câu cuối hết giờ đúng mốc nhạc ----------
-  const GS_AT = 153.48, GP = 0.834, GB1 = 1.816, END_CUE = 186, BAR_AT = 188.415, ALONE_AT = 192.415, BTN_AT = 210.4, X_AT = 216.45;   // mốc nhạc phase 3 (đối chiếu part_15: giây 0 của part_15 = 188,415 s của nhạc)                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
+  const GS_AT = 153.48, GP = 0.834, GB1 = 1.816, END_CUE = 186, BAR_AT = 188.415, ALONE_AT = 192.415, X_AT = 216.45, DISS_AT = 227.01;   // mốc nhạc phase 3 (đối chiếu part_15: giây 0 của part_15 = 188,415 s của nhạc)                         // giây của nhạc phase 3: cao trào (Gaster hiện) / mốc chém cuối, trắng màn hình
   const musT = () => (R.music ? R.music.currentTime : -1);
   const budget = () => { const m = musT(); return m < 0 ? 80 : END_CUE - m; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -900,8 +905,7 @@
     await gscEnter(); await wait(1000);
     // Gaster chỉ đứng sau Sans; trả lời sai thì ăn nguyên combo (tay + tia) trong video, trả lời đúng thì Gaster biến mất
     if (await askTimed({ secs: 13, lock: 5, atk: 'gscene' }) === 'lose') { await gscExit(true); return 'lose'; }
-    slashOnSans({ x: 640, y: 70, scale: 1.3, ms: 650 }); await wait(260); flash(.5, 500);
-    await gscExit(); return 'ok';
+    await gscExit(); return 'ok';                            // trả lời đúng: Gaster chỉ biến mất (không chém)
   }
   // câu phụ: người chơi xong sớm hơn nhạc thì hỏi thêm (thay vì đứng chờ); thời gian ngắn (11 s, khóa 6 s đầu), trả lời đúng chỉ qua câu kế, không chém Sans
   async function fillUntil(cue) {
@@ -924,29 +928,9 @@
     await slashOnSans({ ms: 1000 }); hurtSans(12); await wait(300);
     return await finale();
   }
-  // ---------- cảnh kết: chém xong, màn hình trắng, chỉ còn Sans và hai nút FIGHT / MERCY ----------
-  const SV_W = 180, SV_FEET = 424;
-  function svFrame(i) { $('sbSv').style.backgroundPosition = (-i * SV_W) + 'px 0'; }
-  function svPlace(cx, sc) { R.svx = cx; const v = $('sbSv'); v.style.display = 'block'; v.style.backgroundImage = 'url(' + (blobs['sb-savior.png'] || A('sb-savior.png')) + ')'; v.style.left = (cx - SV_W / 2) + 'px'; v.style.top = (SV_FEET - 254) + 'px'; v.style.transform = 'scale(' + (sc || 1.3) + ')'; }
-  async function svWalk(fromX, toX, ms) {                    // đi vào: lặp 8 khung bước chân, dừng ở khung đứng
-    const v = $('sbSv'); svPlace(fromX); let f = 0; const t0 = performance.now();
-    const fr = setInterval(() => { svFrame(f++ % 8); }, 105);
-    const an = v.animate([{ left: (fromX - SV_W / 2) + 'px' }, { left: (toX - SV_W / 2) + 'px' }], { duration: ms, easing: 'linear', fill: 'forwards' });
-    await an.finished.catch(() => {}); clearInterval(fr); v.style.left = (toX - SV_W / 2) + 'px'; an.cancel(); svFrame(3);
-    v.animate([{ translate: '0 0' }, { translate: '0 -5px' }, { translate: '0 0' }], { duration: 1000, iterations: Infinity, easing: 'steps(3)' });
-  }
-  const svSay = (t, o) => { const w = Math.min(400, 34 + t.length * 11.4); return bubble(t, Object.assign({ side: 'l', x: Math.max(20, (R.svx || 450) - 118 - w), y: 96 }, o || {})); };
-  function ringAt(x, y, col) { const r = $('sbRing'); r.style.display = 'block'; if (col) { r.style.borderColor = col; r.style.boxShadow = '0 0 30px ' + col + ', inset 0 0 30px ' + col; } r.style.left = (x - 30) + 'px'; r.style.top = (y - 30) + 'px'; r.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(9)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => { r.style.display = 'none'; }; }
-  function askEnding() {
-    return new Promise((res) => {
-      const c = $('sbChoice'), t = $('sbChoiceTx'); t.textContent = '* Sans is waiting for your choice.'; t.style.display = 'block'; c.style.display = 'flex';
-      const pick = (v) => { c.style.display = 'none'; t.style.display = 'none'; res(v); };
-      $('sbFight').onclick = () => pick('fight'); $('sbMercy').onclick = () => pick('mercy');
-    });
-  }
+  // ---------- cảnh kết: đúng part_15 theo nhịp nhạc: loạt blaster cuối -> trắng xoá -> Sans đứng một mình -> nhát chém X -> Sans tan biến -> màn hình kẹo ----------
   const atMus = async (t) => { while (musT() >= 0 && musT() < t) await wait(50); };
   async function finale() {
-    // trình tự đúng part_15: loạt Gaster Blaster cuối -> trắng xoá -> Sans đứng một mình (nhạc chạy tới hết, không lặp)
     await hidePanel(); R.noLoop = true; R.spHp = 12;
     await atMus(BAR_AT);                                    // giây 0 của part_15
     SFX('alarm', 1.4, .45); $('sbBox').style.borderColor = '#ff4455';
@@ -959,69 +943,14 @@
     await atMus(ALONE_AT);
     const late = musT() >= 0 ? Math.max(0, musT() - ALONE_AT) : 0;       // tới trễ thì tua vào clip cho khớp nhạc
     try { v.currentTime = Math.min(late, (v.duration || 24) - .05); await v.play(); } catch (e) {}
-    await atMus(BTN_AT);                                    // gần cuối đoạn yên lặng: hiện hai nút
-    const ch = await askEnding();
-    if (ch === 'fight') {
-      if (musT() >= 0 && musT() < X_AT - .3) floatText('* You raise your weapon...', CX, 470, '#fff', 16);
-      await atMus(X_AT);                                    // nhát chém thứ hai rơi đúng nhịp nhạc (giây 28,2 của part_15)
-      await endFight();
-    } else await endMercy();
-    return 'ok';
-  }
-  async function endFight() {
-    await setClip('end2', { loop: false });                 // chữ X hiện ra đúng nhịp (khung 28,1 s của part_15)
-    SFX('slash'); slashOnSans({ ms: 650, mute: true }); await wait(2300);
-    const sl = slashOnSans({ ms: 900 });                    // nhát thứ ba (trong video là nhát làm Sans tan thành bụi) bị chặn lại
-    await wait(330);
-    svPlace(450); svFrame(3); flash(.95, 420); SFX('blk'); shake(340, 10); ringAt(CX, 200, '#7fe8ff'); word('BLOCKED', CX, 120);
-    await sl; await wait(350);
-    await svSay('Whoa there, kid. That is enough!');
-    await svSay('Sorry, pal. This ending is getting a rewrite.');
-    // Gaster Blaster nhắm thẳng vào màn hình
-    const fx = $('sbFx'), bl = document.createElement('img'); bl.className = 'sbBl'; bl.src = A('blaster.png'); bl.style.left = (CX - 55) + 'px'; bl.style.top = '120px'; bl.style.transform = 'scale(0)'; fx.appendChild(bl);
-    SFX('alarm', 1.2, .4);
-    await bl.animate([{ transform: 'scale(0) rotate(0deg)' }, { transform: 'scale(3.4) rotate(0deg)' }], { duration: 600, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
-    await wait(350); SFX('blast', 1, .9); shake(900, 16);
-    $('sbFlash').animate([{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 1 }], { duration: 1500, fill: 'forwards' });
-    await wait(1700); bl.remove(); R.api.musicStop(2.2);
-    $('sbSans').style.opacity = '0'; $('sbSv').style.display = 'none'; $('sbBub').style.display = 'none';
-    const e = $('sbBlack'); e.style.transition = 'none'; e.style.opacity = '1'; $('sbFlash').getAnimations().forEach((a) => a.cancel()); $('sbFlash').style.opacity = '0';
-    await wait(1200); await caption('...and the story was rewritten.', 1400); await wait(300);
-  }
-  async function endMercy() {
-    try { VID().pause(); } catch (e) {}                     // Sans đứng yên ở dáng hiện tại
-    await svWalk(-130, 450, 1700);
-    await svSay('Huh. You spared him?'); await svSay('Nobody ever does that...');
-    await svSay('Hold still, Sans. Let me patch you up.');
-    // ánh sáng bao lấy Sans, đổi sang dáng Sans hiền ở màn chọn minigame
-    const f = $('sbSansF'); f.src = A('sans-shrug.png'); f.style.display = 'block';
-    ringAt(CX, 210, '#7fe8ff'); SFX('hit', 1, .4); flash(.5, 700); await wait(260);
-    $('sbSans').style.transition = 'opacity 1.1s'; $('sbSans').style.opacity = '0'; f.style.opacity = '1';
-    await wait(1400);
-    await bubble('heh. thanks, kid. ...and you too, pal.', { hold: 1500 });
-    R.api.musicStop(3);
-    const e = $('sbBlack'); e.style.transition = 'opacity 2.4s'; e.style.opacity = '1';
-    await wait(2800); await caption('Even Sans deserves a happy ending.', 1500); await wait(300);
-  }
-  async function lastChance() {                             // màn đen: Sans nói "last chance"
-    showHud(false); R.api.musicStop(1.2); $('sbBlack').style.opacity = '1'; await wait(1400);
-    for (const ln of ['...heh.', 'so this is it.', 'i can\'t screw up this last chance i\'ve been given.']) await caption(ln, 700, 330);
-    await wait(500);
-  }
-  async function phase4() {
-    setPhaseUi(3); setBg(3, true); $('sbBlack').style.opacity = '0'; $('sbSans').style.opacity = '1';
-    R.music = R.api.musicPlay('sb4', .55, true);
-    await playOnce('p4_intro'); flash(.6, 500);
-    await setClip('p4_idle', { loop: true });
-    showHud(true); setSansHp(25); await wait(400);
-    await bubble('this is it. no more holding back.');
-    if (await askUntilRight() === 'lose') return 'lose';
-    await slashOnSans({ ms: 1100 }); hurtSans(12); await wait(300);
-    await bubble('...gh. not bad, kid.', { hold: 500 });
-    if (await askUntilRight() === 'lose') return 'lose';
-    // đòn cuối: hai vết chém chéo, Sans tan thành bụi
-    slashOnSans({ rot: -35, ms: 500 }); await wait(260); await slashOnSans({ rot: 35, ms: 1300 }); setSansHp(0); flash(.9, 600); shake(600, 12); SFX('bomb', 1, .5);
-    await wait(500); await dustAway(1800); await wait(500);
+    await atMus(X_AT);                                      // nhát chém thứ hai rơi đúng nhịp nhạc (giây 28,2 của part_15): tự chém, không cần bấm
+    await setClip('end2', { loop: false });                 // chữ X hiện ra đúng khung 28,1 s
+    SFX('slash'); slashOnSans({ ms: 650, mute: true }); setSansHp(0);
+    await atMus(DISS_AT);                                   // giây 38,6 của part_15: Sans bắt đầu tan biến từ trên xuống
+    const dv = await setClip('end3', { loop: false }); await ended(dv); R.api.chk(R.t);
+    $('sbSans').style.opacity = '0';
+    await wait(1200); R.api.musicStop(2.2);
+    const e = $('sbBlack'); e.style.transition = 'opacity 1.6s'; e.style.opacity = '1'; await wait(1800);
     return 'ok';
   }
 
@@ -1059,7 +988,7 @@
   }
   function stopDbg() { try { if (R && R.dbgTimer) clearInterval(R.dbgTimer); if (R && R.dbgRaf) cancelAnimationFrame(R.dbgRaf); if (R && R.dbgEl) R.dbgEl.remove(); } catch (e) {} }
   async function run(api) {
-    R = { api, t: api.t, snd: null, bag: [], hp: HP_MAX, ph: 0, shieldUsed: false, hintUsed: false, busy: false, ready: false, vcur: 'sbVb', bgTop: 'B', music: null, sweat: [] };
+    R = { api, t: api.t, snd: null, bag: [], hp: HP_MAX, ph: 0, heals: 6, hints: 3, candy: 0, busy: false, ready: false, vcur: 'sbVb', bgTop: 'B', music: null, sweat: [] };
     build(api); startDbg();
     await Promise.all([loadSounds(api), warm()]);
     api.chk(R.t);
@@ -1070,21 +999,19 @@
     // nhân vật bí ẩn giải thích luật (khung thoại của trang chính)
     await setClip('p1_idle', { loop: true }); await api.fadeIn(500); api.chk(R.t);
     await talk('q', 'That is SANS. And this time, he is not holding back.');
-    await talk('q', 'You have 15 HP. Answer his questions: a right answer pushes the fight forward, but a wrong answer lets a GASTER BLASTER hit your heart.');
-    await talk('q', 'He has 3 phases. In phases 1 and 2 you need 3 right answers each, and his look changes after the second one. The last phase keeps the questions coming until the music ends. The more he is hurt, the more answers you have to choose from!');
-    await talk('q', 'In the last phase the questions get HARD and the clock is ticking. Answers only unlock in the last 5 seconds of each countdown, and time running out counts as a wrong answer!');
-    await talk('q', 'The SHIELD gives you +3 HP, and the HINT removes half of the wrong answers. Each one can only be used once.');
-    await talk('q', 'Win and you get 1 candy. Lose, and there is no second try. Candy only shows up when the fight ends. Good luck!');
-    let r = await phase1(); if (r === 'ok') r = await phase2(); if (r === 'ok') r = await phase3(); /* phase 4 đã bỏ: cảnh kết (video part_15) sẽ làm sau, tạm thời thắng phase 3 là nhận kẹo */
+    await talk('q', 'You have 15 HP. Answer his questions: a right answer keeps you in the fight, but a wrong answer lets a GASTER BLASTER hit your heart.');
+    await talk('q', 'You can HEAL 6 times, and each heal gives +1 HP. You also have 3 HINTS, and each one removes half of the wrong answers. Press 1 or 2, or just tap them.');
+    await talk('q', 'Candy is waiting for you if you make it. Lose, and there is no second try. Candy only shows up when the fight ends. Good luck!');
+    let r = await phase1(); if (r === 'ok') { R.candy = 1; r = await phase2(); } if (r === 'ok') { R.candy = 3; r = await phase3(); } if (r === 'ok') R.candy = 6;   // qua phase 1 được 1 kẹo, phase 2 thêm 2, phase 3 thêm 3 (tổng 6); thua thì giữ số kẹo đã có
     if (r === 'lose') {
       R.api.musicStop(.6); await hidePanel(); showHud(false);
       await wait(400); await heartBreak(); R.api.chk(R.t);
       $('sbSans').style.opacity = '1'; await bubble('heh... that\'s it? ...see ya, kid.', { hold: 1400 });
       await wait(400);
-      return { outcome: 'lose', candy: 0 };
+      return { outcome: 'lose', candy: R.candy };
     }
     showHud(false);
-    return { outcome: 'win', candy: 1 };
+    return { outcome: 'win', candy: R.candy };
   }
 
   function cleanup() {
