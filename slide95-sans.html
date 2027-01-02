@@ -82,6 +82,9 @@
   #status.lost { color: #ff4455; border-color: #ff4455; text-shadow: 3px 3px 0 #5a0010; }
   .chc .st { position: absolute; left: 50%; bottom: -62px; transform: translateX(-50%); font: 16px 'Press Start 2P', monospace; padding: 10px 18px; border: 5px solid; display: none; background: #000; white-space: nowrap; }
   .chc .st.ok { color: #5dff7a; border-color: #5dff7a; text-shadow: 3px 3px 0 #0b4a17; }
+  .chc .st.lockd { color: #ffd34d; border-color: #ffd34d; text-shadow: 3px 3px 0 #5a4300; }
+  #selCard.lk, #selCard.lk:hover { border-color: #555; cursor: not-allowed; }
+  #selCard.lk .nm { color: #777; }
   .chc .st.lost { color: #ff4455; border-color: #ff4455; text-shadow: 3px 3px 0 #5a0010; }
   #cGas:not(.dis) { cursor: pointer; } #cGas:not(.dis):hover { border-color: var(--acc); }
   /* Gaster trong lúc chơi */
@@ -319,7 +322,7 @@
 
 <script src="quiz-data.js?v=20261217c"></script>
 <script src="flowey-boss.js?v=8"></script>
-<script src="sans-boss.js?v=46"></script>
+<script src="sans-boss.js?v=49"></script>
 <script>
 (function () {
   'use strict';
@@ -340,6 +343,9 @@
   let gstatus = null, gcandy = 0, pstatus = null, pcandy = 0;   // Gaster: trạng thái + số kẹo riêng
   try { status = sessionStorage.getItem('sans95.status') || null; candies = parseInt(sessionStorage.getItem('sans95.candy'), 10) || 0; gstatus = sessionStorage.getItem('gas95.status') || null; gcandy = parseInt(sessionStorage.getItem('gas95.candy'), 10) || 0; pstatus = sessionStorage.getItem('pap95.status') || null; pcandy = parseInt(sessionStorage.getItem('pap95.candy'), 10) || 0; } catch (e) {}
   const save = () => { try { sessionStorage.setItem('sans95.status', status || ''); sessionStorage.setItem('sans95.candy', String(candies)); sessionStorage.setItem('gas95.status', gstatus || ''); sessionStorage.setItem('gas95.candy', String(gcandy)); sessionStorage.setItem('pap95.status', pstatus || ''); sessionStorage.setItem('pap95.candy', String(pcandy)); } catch (e) {} };
+  // Sans chỉ mở khi đã HOÀN THÀNH (COMPLETED) ít nhất 2 nhân vật khác (Papyrus, Gaster, hoặc Flowey bí mật); LOST không tính
+  const doneN = () => [gstatus, pstatus, (typeof fstatus !== 'undefined' ? fstatus : null)].filter((v) => v === 'ok').length;
+  const sansLocked = () => !(status === 'ok' || status === 'lost') && doneN() < 2;
   let token = 0;                // mỗi lần thoát / reset tăng lên để huỷ các chuỗi async đang chạy
   const alive = (t) => t === token;
   class Cancel extends Error {}
@@ -591,7 +597,7 @@
 
   // ===== điều khiển màn =====
   const panels = ['sel', 'qa', 'wheelBox', 'gamble', 'result', 'boxes', 'summary', 'wsBox'];
-  function showPanel(id) { panels.forEach((p) => { $(p).style.display = (p === id) ? ((p === 'qa' || p === 'wsBox') ? 'flex' : 'block') : 'none'; }); }
+  function showPanel(id) { if (id !== 'sel') { try { $('sansSp').style.filter = $('sans').style.filter = ''; } catch (e) {} } panels.forEach((p) => { $(p).style.display = (p === id) ? ((p === 'qa' || p === 'wsBox') ? 'flex' : 'block') : 'none'; }); }
   function setX(on) { $('bX').style.display = on ? 'flex' : 'none'; }
 
   async function gotoSelect(opts) {
@@ -603,8 +609,11 @@
     showPanel('sel'); show('sel', 'sleep'); $('floBigW').style.display = 'none'; $('floPick').style.display = 'none'; $('fHead').style.display = 'none'; $('dhead').style.visibility = ''; floRefresh();
     setSpeaker('sans'); $('gasBig').style.display = 'none'; $('gasBig').classList.remove('van');
     [['stS', status], ['stG', gstatus], ['stP', pstatus]].forEach(([id, v]) => { const st = $(id); if (v === 'ok') { st.className = 'st ok'; st.textContent = 'COMPLETED'; st.style.display = 'block'; } else if (v === 'lost') { st.className = 'st lost'; st.textContent = 'LOST'; st.style.display = 'block'; } else st.style.display = 'none'; });
-    $('hint').textContent = 'CLICK SANS, PAPYRUS OR GASTER'; $('hint').style.display = (status && gstatus && pstatus) ? 'none' : 'block';
-    $('selCard').style.cursor = sp.style.cursor = status ? 'default' : 'pointer';
+    const lk = sansLocked(); $('selCard').classList.toggle('lk', lk);
+    if (lk) { const st = $('stS'); st.className = 'st lockd'; st.textContent = 'LOCKED ' + doneN() + '/2'; st.style.display = 'block'; }
+    sp.style.filter = $('sans').style.filter = lk ? 'grayscale(1) brightness(.5)' : '';
+    $('hint').textContent = lk ? 'COMPLETE 2 CHARACTERS TO UNLOCK SANS' : 'CLICK SANS, PAPYRUS OR GASTER'; $('hint').style.display = (status && gstatus && pstatus) ? 'none' : 'block';
+    $('selCard').style.cursor = sp.style.cursor = (status || lk) ? 'default' : 'pointer';
     $('cGas').style.cursor = gstatus ? 'default' : 'pointer'; $('cFlo').style.cursor = fstatus ? 'default' : 'pointer'; $('cPap').style.cursor = pstatus ? 'default' : 'pointer';
     selStage = 0;
     if (!(opts && opts.instant)) await fadeIn(500);
@@ -629,6 +638,11 @@
   async function onSansClick() {
     if (selStage >= 2) return;
     if (status === 'ok' || status === 'lost') return;           // đã COMPLETED hoặc LOST: không chơi lại được, chỉ nút reset mới mở lại
+    if (sansLocked()) {                                          // chưa hoàn thành đủ 2 nhân vật: thẻ rung nhẹ + tiếng "nuh-uh", không vào được
+      sfx(nuhBuf);
+      try { const st = $('stS'); st.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 10px))' }, { transform: 'translateX(calc(-50% + 10px))' }, { transform: 'translateX(-50%)' }], { duration: 320 }); } catch (e) {}
+      return;
+    }
     const t = token;
     try {
       if (selStage === 0) {
